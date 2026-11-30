@@ -6,7 +6,20 @@ import {languageHTML,shortcutHTML,playbackForm} from './learning-ui.js';
 const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
 const paths={wave:'M3 10v4m4-8v12m5-16v20m5-17v14m4-10v6',home:'m3 10 9-7 9 7v10H3zm6 10v-7h6v7',library:'M4 4h5v16H4zm8 0h4v16h-4zm6 1 3-1 4 15-3 1',play:'m8 5 11 7-11 7Z',pause:'M7 5h3v14H7zm7 0h3v14h-3',back:'m14 6-6 6 6 6',next:'m10 6 6 6-6 6',repeat:'M18 3l3 3-3 3M3 11V9a3 3 0 0 1 3-3h15M6 21l-3-3 3-3m15-2v2a3 3 0 0 1-3 3H3',book:'M12 5c-4-3-8-1-9 0v15c3-2 6-2 9 0 3-2 6-2 9 0V5c-3-2-6-2-9 0Zm0 0v15',chart:'M4 20V11m7 9V4m7 16v-7M2 21h20',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6 2 3 3-1 1 3 3 2-1 3 1 3-3 2-1 3-3-1-2 3-2-3-3 1-1-3-3-2 1-3-1-3 3-2 1-3 3 1Z',plus:'M12 5v14M5 12h14',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 6 6',upload:'M12 16V3m-5 5 5-5 5 5M3 14v7h18v-7',mic:'M9 4a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2m-7 9v4m-4 0h8',link:'m9 15 6-6M8 17l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2-1 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',check:'m5 12 4 4L20 5',close:'m6 6 12 12M6 18 18 6',clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4v6l4 2',target:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',flame:'M12 2c1 6 7 7 7 13a7 7 0 0 1-14 0c0-3 1-5 4-8 0 4 2 5 3 5 2-2 1-6 0-10Z',help:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM9 8a3 3 0 0 1 6 0c0 3-3 2-3 5m0 3v1',download:'M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',edit:'m15 4 5 5M4 16 16 4a3 3 0 0 1 4 4L8 20l-5 1Z',menu:'M4 6h16M4 12h16M4 18h16',headphones:'M4 14v-3a8 8 0 0 1 16 0v3M4 13H2v7h5v-7Zm16 0h2v7h-5v-7Z',building:'M4 21V6h11v15m0-11h5v11M8 9h3m-3 4h3m-3 4h3M2 21h20',plane:'m2 13 8-2V4l2-2 2 2v7l8 2v3l-8-1v5l3 2H7l3-2v-5l-8 1Z',case:'M3 7h18v13H3Zm5 0V3h8v4M3 11c6 4 12 4 18 0m-9 0v4',hotel:'M3 21V3h18v18M8 7h2m4 0h2M8 11h2m4 0h2M9 21v-5h6v5',box:'m3 7 9-5 9 5v12l-9 4-9-4Zm0 0 9 5 9-5m-9 5v11M7 5l10 5',users:'M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-7 16v-3c0-6 14-6 14 0v3m1-16a3 3 0 0 1 0 6m2 3c3 0 3 4 3 7',leaf:'M20 3C6 1 1 8 6 15c7 6 15-1 14-12ZM3 21 17 7',food:'M4 3v7h6V3M7 3v19m10-19c-4 6-4 10 1 10m0-10v19',wallet:'M3 6h17v15H3Zm0 0V3h15v3m-3 6h7v5h-7Z',store:'M3 10h18l-2-7H5ZM4 10v11h16V10M9 21v-7h6v7',speaker:'m3 9 10-5v16L3 15Zm10-5v16m4-12c3 2 3 6 0 8m3-11c5 4 5 10 0 14'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]||paths.wave}"/></svg>`;
-const scene={ 'Văn phòng':['building','#dce5df'],'Du lịch':['plane','#e4ddd0'],'Tuyển dụng':['case','#dbe2e8'],'Khách sạn':['hotel','#e9d9cf'],'Vận chuyển':['box','#dce2cf'],'Hội nghị':['users','#dedbea'],'Cơ sở vật chất':['leaf','#d8e3d8'],'Nhà hàng':['food','#e7dfcf'],'Tài chính':['wallet','#d9e1dc'],'Mua sắm':['store','#e4d9d7'],'Quảng cáo':['speaker','#dce4cc'] };
+
+const scene = {
+  'Văn phòng': ['building', 'lavender'],
+  'Du lịch': ['plane', 'blue'],
+  'Tuyển dụng': ['case', 'peach'],
+  'Khách sạn': ['hotel', 'rose'],
+  'Vận chuyển': ['box', 'mint'],
+  'Hội nghị': ['users', 'blue'],
+  'Cơ sở vật chất': ['leaf', 'mint'],
+  'Nhà hàng': ['food', 'peach'],
+  'Tài chính': ['wallet', 'lavender'],
+  'Mua sắm': ['store', 'rose'],
+  'Quảng cáo': ['speaker', 'mint'],
+};
 let storage={mode:'unknown'},hydrated=false,stateDirty=false,saveRevision=0;
 let library=[],status={ai:false,models:{}},page='home',filter='all',query='',partFilter='all',levelFilter='all',current=null,index=0,reviewMode=false,reviewIndices=null;
 const defaults={settings:{speed:1,repeat:1,gap:1,autoNext:false,goal:15,model:'small.en',leadIn:.1,tailOut:.15,stopOnCheck:true,autoPlay:false,shortcuts:{...defaultShortcuts}},progress:{},words:[],days:{}};
@@ -123,19 +136,180 @@ const practiced = lesson => {
 function stats(){const answers=Object.values(state.progress).flatMap(p=>Object.values(p.answers||{})).filter(a=>a.checks);return {count:answers.length,average:answers.length?Math.round(answers.reduce((s,a)=>s+(a.firstScore||0),0)/answers.length):0,complete:library.filter(l=>practiced(l)>=(online?.isWholeLesson(l)?1:l.segments.length)).length,minutes:Math.floor(Object.values(state.days).reduce((s,d)=>s+(d.seconds||0),0)/60)};}
 function today(){return state.days[dayKey()]??={seconds:0,checks:0};}
 function streak(){let n=0,date=new Date();if(!(state.days[dayKey(date)]?.seconds))date.setDate(date.getDate()-1);for(let i=0;i<365;i++){if(!(state.days[dayKey(date)]?.seconds))break;n++;date.setDate(date.getDate()-1);}return n;}
-function shell(content){embeddedMedia?.destroy();embeddedMedia=null;const minutes=Math.floor((state.days[dayKey()]?.seconds||0)/60);const labels={home:'Tổng quan',library:'Thư viện bài nghe',practice:'Phòng luyện tập',words:'Sổ tay từ vựng',progress:'Tiến độ của bạn',settings:'Cài đặt'};
-  $('#app').innerHTML=`<div class="shell"><aside class="sidebar"><div class="brand">${icon('wave')}<div>dicta<span>.</span></div></div><div class="brand-sub">LISTEN CLOSER. GO FURTHER.</div><p class="nav-label">KHÔNG GIAN CỦA BẠN</p><nav class="nav" aria-label="Điều hướng chính">${[['home','home','Tổng quan'],['library','library','Thư viện bài nghe'],['practice','headphones','Luyện dictation'],['words','book','Sổ tay từ vựng'],['progress','chart','Tiến độ của tôi']].map(([id,ic,label])=>`<button data-nav="${id}" class="${page===id?'active':''}">${icon(ic)}${label}</button>`).join('')}<div style="height:17px"></div><button data-nav="settings" class="${page==='settings'?'active':''}">${icon('settings')}Cài đặt</button><button data-action="help">${icon('help')}Cách luyện hiệu quả</button></nav><div class="sidebar-goal"><div class="goal-top"><span>Mục tiêu mỗi ngày</span><span id="goal-minutes">${minutes} / ${state.settings.goal} phút</span></div><div class="bar"><span id="goal-bar" style="width:${Math.min(100,minutes/state.settings.goal*100)}%"></span></div><p>Một chút tập trung, mỗi ngày.</p></div><div class="sidebar-foot"><div class="avatar">D</div><div>Không gian cá nhân<br><span style="font-size:9px;color:#809b93">${'<i class="online-dot"></i>'} ${e(online?.storageLabel||(storage.mode==='supabase'?'Cloud · Supabase':storage.mode==='local'?'Local · Trên máy':'Chưa xác định lưu trữ'))}</span></div></div></aside><main class="main"><header class="topbar"><div class="row"><button class="mobile-menu icon-btn" data-action="menu" aria-label="Mở menu">${icon('menu')}</button><div class="breadcrumb">Không gian học tập <span>/ &nbsp; ${labels[page]}</span></div></div><div class="top-tools">${online?`<button class="btn secondary tiny" data-action="online-account">${e(online.accountLabel)}</button>`:''}<span class="muted">${icon('flame')} &nbsp;${streak()} ngày liên tiếp</span><span class="target">YOUR NEXT CHAPTER &nbsp; <b>900+</b></span></div></header><div class="content">${content}</div></main></div>`;
-  renderOnlineStatus();
+
+function shell(content) {
+  embeddedMedia?.destroy();
+  embeddedMedia = null;
+  const labels = {
+    home: ['home', 'Tổng quan'],
+    library: ['library', 'Thư viện bài nghe'],
+    practice: ['headphones', 'Luyện dictation'],
+    words: ['book', 'Sổ tay từ vựng'],
+    progress: ['chart', 'Tiến độ của tôi'],
+    settings: ['settings', 'Cài đặt'],
+  };
+  const navButton = id => {
+    const [symbol, label] = labels[id];
+    return `<button data-nav="${id}"${page === id ? ' class="active" aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span></button>`;
+  };
+  const storageLabel = online?.storageLabel ||
+    (storage.mode === 'supabase' ? 'Cloud · Supabase' : storage.mode === 'local' ? 'Lưu trên máy' : 'Chưa xác định lưu trữ');
+  const minutes = Math.floor((state.days[dayKey()]?.seconds || 0) / 60);
+  const goal = Math.min(100, minutes / state.settings.goal * 100);
+
+  $('#app').innerHTML = `
+    <div class="shell">
+      <aside class="sidebar" id="site-sidebar">
+        <button class="brand" data-nav="home" aria-label="Dicta, về tổng quan">
+          <span class="brand-mark">${icon('wave')}</span><span class="brand-type">dicta<span>.</span></span>
+        </button>
+        <nav class="nav" aria-label="Điều hướng chính">
+          <p class="nav-label">Luyện tập</p>
+          ${['home','library','practice','words','progress'].map(navButton).join('')}
+          <p class="nav-label">Tuỳ chỉnh</p>
+          ${navButton('settings')}
+          <button data-action="help">${icon('help')}<span>Cách luyện hiệu quả</span></button>
+        </nav>
+        ${page === 'home' ? '' : `
+          <div class="sidebar-goal">
+            <div class="goal-top"><span>Mục tiêu hôm nay</span><span id="goal-minutes">${minutes} / ${state.settings.goal} phút</span></div>
+            <div class="bar"><span id="goal-bar" style="width:${goal}%"></span></div>
+          </div>`}
+        <div class="sidebar-foot">
+          <div class="avatar" aria-hidden="true">D</div>
+          <div>Không gian cá nhân<small>${e(storageLabel)}</small></div>
+        </div>
+      </aside>
+      <button class="menu-scrim" data-action="menu" aria-label="Đóng menu"></button>
+      <main class="main">
+        <header class="topbar">
+          <div class="topbar-start">
+            <button class="mobile-menu icon-btn" data-action="menu" aria-label="Mở menu" aria-controls="site-sidebar" aria-expanded="false">${icon('menu')}</button>
+            <span class="breadcrumb">${labels[page][1]}</span>
+          </div>
+          <div class="top-tools">
+            <span class="top-streak">${icon('flame')}<span>${streak()} ngày liên tiếp</span></span>
+            ${online ? `<button class="btn secondary account-button" data-action="online-account">${icon('users')}${e(online.accountLabel)}</button>` : ''}
+          </div>
+        </header>
+        <div class="content">${online ? `<div id="online-status">${online.bannerHTML()}</div>` : ''}${content}</div>
+      </main>
+    </div>`;
 }
-function renderOnlineStatus() {
-  if (!online) return;
-  $('.content').insertAdjacentHTML('afterbegin', '<div id="online-status">' + online.bannerHTML() + '</div>');
+
+function statStrip() {
+  const totals = stats();
+  return `<div class="stat-strip" aria-label="Thống kê luyện tập">
+    <div class="stat-item"><div class="stat-icon">${icon('clock')}</div><div>
+      <div class="stat-desc">Thời gian luyện</div><div class="stat-value">${totals.minutes}<small>phút</small></div>
+    </div></div>
+    <div class="stat-item"><div class="stat-icon">${icon('check')}</div><div>
+      <div class="stat-desc">Câu đã kiểm tra</div><div class="stat-value">${totals.count}<small>câu</small></div>
+    </div></div>
+    <div class="stat-item"><div class="stat-icon">${icon('target')}</div><div>
+      <div class="stat-desc">Chính xác lần đầu</div><div class="stat-value">${totals.count ? totals.average : '—'}<small>${totals.count ? '%' : ''}</small></div>
+    </div></div>
+  </div>`;
 }
-function statStrip(){const s=stats();return `<div class="stat-strip"><div class="stat-item"><div class="stat-icon">${icon('clock')}</div><div><div class="stat-value">${s.minutes}<small>phút</small></div><div class="stat-desc">Thời gian đã nghe</div></div></div><div class="stat-item"><div class="stat-icon">${icon('check')}</div><div><div class="stat-value">${s.count}<small>câu</small></div><div class="stat-desc">Đã chép và kiểm tra</div></div></div><div class="stat-item"><div class="stat-icon">${icon('target')}</div><div><div class="stat-value">${s.count?s.average:'—'}<small>${s.count?'%':''}</small></div><div class="stat-desc">Độ chính xác lần chấm đầu</div></div></div></div>`;}
-function card(l){const [ic,color]=scene[l.topic]||['wave','#dce4d9'];const done=practiced(l),duration=l.duration||l.segments.at(-1).end;return `<button class="lesson-card" data-lesson="${l.id}" aria-label="Luyện ${e(l.title)}"><div class="card-art" style="--scene:${color}"><div class="art-lines"></div>${icon(ic,'scene-icon')}<span class="part-label">${l.custom?'CỦA BẠN':'TOEIC · PART '+l.part}</span><span class="art-play">${icon('play')}</span><span class="duration">${ft(duration)}</span></div><div class="card-body"><div class="topic">${e(l.topic)}</div><h3>${e(l.title)}</h3><p>${e(l.description)}</p><div class="card-foot"><span>${l.segments.length} câu &nbsp;·&nbsp; ${done?done+' đã luyện':'Chưa luyện'}</span><span class="level">${l.level==='Advanced'?'Nâng cao':'Trung cấp'}</span></div></div><div class="card-progress"><span style="width:${done/l.segments.length*100}%"></span></div></button>`;}
+
+function dashboardHero() {
+  const resumedLesson = library.find(lesson => lesson.id === state.lastLesson);
+  const featuredLesson = resumedLesson || library[0];
+  const minutes = Math.floor((state.days[dayKey()]?.seconds || 0) / 60);
+  const goal = state.settings.goal;
+  const percent = Math.min(100, Math.round(minutes * 100 / goal));
+  return `<div class="studio-overview">
+    <section class="studio-hero">
+      <div class="studio-hero-copy">
+        <p class="studio-hero-label">${icon('headphones')} TOEIC LISTENING</p>
+        <h1>Luyện nghe.<br><span>Chép từng câu.</span></h1>
+        <p>Luyện nghe chép chính tả theo chủ đề TOEIC, từng bước tiến tới 900+.</p>
+        <div class="studio-hero-actions">
+          ${featuredLesson ? `<button class="btn studio-start" data-lesson="${e(featuredLesson.id)}">${icon('play')}${resumedLesson ? 'Tiếp tục luyện' : 'Bắt đầu luyện'}</button>` : ''}
+          <button class="btn studio-library-link" data-nav="library">Xem thư viện</button>
+        </div>
+      </div>
+    </section>
+    <section class="today-panel" aria-labelledby="today-heading">
+      <div class="today-heading"><span class="today-icon">${icon('target')}</span><h2 id="today-heading">Mục tiêu hôm nay</h2></div>
+      <div class="today-ring" style="--goal-percent:${percent}%" role="img" aria-label="${minutes} trên ${goal} phút luyện nghe">
+        <div><strong>${minutes}</strong><span id="goal-minutes">/ ${goal} phút</span></div>
+      </div>
+      <button class="text-btn" data-nav="progress">Xem tiến độ</button>
+    </section>
+  </div>`;
+}
+
+function card(lesson) {
+  const [symbol, color] = scene[lesson.topic] || ['headphones', 'lavender'];
+  const done = practiced(lesson);
+  const whole = online?.isWholeLesson(lesson);
+  const total = whole ? 1 : lesson.segments.length;
+  const duration = lesson.duration || lesson.segments.at(-1)?.end;
+  return `<button class="lesson-card" data-lesson="${e(lesson.id)}" aria-label="Luyện ${e(lesson.title)}">
+    <div class="card-art tone-${color}">
+      <span class="art-lines" aria-hidden="true"></span>
+      ${icon(symbol, 'scene-icon')}
+      <span class="part-label">${lesson.custom ? 'Bài cá nhân' : 'Part ' + lesson.part}</span>
+      ${Number.isFinite(duration) && duration > 0 ? `<span class="duration">${icon('clock')}${ft(duration)}</span>` : ''}
+    </div>
+    <div class="card-body">
+      <div class="card-title-row">
+        <div><div class="topic">${e(lesson.topic)}</div><h3>${e(lesson.title)}</h3></div>
+        <span class="art-play" aria-hidden="true">${icon('play')}</span>
+      </div>
+      ${lesson.description ? `<p>${e(lesson.description)}</p>` : ''}
+      <div class="card-foot"><span>${whole ? (done ? 'Cả bài · Đã luyện' : 'Cả bài') : total + ' câu' + (done ? ' · ' + done + ' đã luyện' : '')}</span><span class="level">${lesson.level === 'Advanced' ? 'Nâng cao' : 'Trung cấp'}</span></div>
+    </div>
+    ${done ? `<div class="card-progress" aria-hidden="true"><span style="width:${done / total * 100}%"></span></div>` : ''}
+  </button>`;
+}
 function filterCards(){return library.filter(l=>(filter==='all'||(filter==='mine'?l.custom:filter==='review'?Object.values(lp(l).answers).some(a=>a.checks&&a.score<90):l.topic===filter))&&(partFilter==='all'||l.part===partFilter)&&(levelFilter==='all'||l.level===levelFilter)&&(!query||`${l.title} ${l.topic}`.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi'))));}
-function cardsHTML(home=false){const list=filterCards();return list.length?list.slice(0,home?6:1000).map(card).join(''):`<div class="empty">${icon('search')}<h3>Chưa tìm thấy bài nghe</h3><p>Thử chọn chủ đề khác hoặc thêm bài nghe của bạn.</p><button class="btn secondary" data-action="import">${icon('plus')}Thêm bài nghe</button></div>`;}
-function libraryView(home=false){shell(`<section class="hero"><div><div class="eyebrow">YOUR DAILY LISTENING SPACE</div><h1>${home?'Nghe kỹ hơn.<br><span>Tiến xa hơn.</span>':'Một chủ đề mới.<br><span>Một bước tiến mới.</span>'}</h1><p>${home?'Chậm lại một chút. Nghe rõ từng từ. Tự tin chạm mốc 900+.':'Từ cuộc họp đầu tuần đến chuyến bay tiếp theo — cùng bắt đầu.'}</p></div><div class="hero-art" aria-hidden="true">${Array.from({length:25},(_,i)=>`<span style="--h:${15+Math.sin(i*.7)**2*65}px"></span>`).join('')}</div><button class="btn primary" data-action="import">${icon('plus')}Thêm bài nghe</button></section>${home?statStrip():''}<div class="section-head"><div><h2>${home?'Bắt đầu một phiên tập trung':'Thư viện bài nghe'}</h2><p>${home?'Bài ngắn, ngữ cảnh thực tế, dành cho mục tiêu lớn.':library.length+' bài nghe · Lưu và luyện theo nhịp của bạn.'}</p></div><div class="row"><div class="search">${icon('search')}<input id="search" placeholder="Tìm bài, chủ đề…" aria-label="Tìm bài nghe" value="${e(query)}"></div><select id="part-filter" class="filter-select" aria-label="Lọc theo phần TOEIC"><option value="all">Tất cả Part</option>${[1,2,3,4].map(n=>`<option ${partFilter===String(n)?'selected':''} value="${n}">Part ${n}</option>`).join('')}</select></div></div><div class="filters" role="group" aria-label="Lọc chủ đề">${[['all','Tất cả'],['Văn phòng','Văn phòng'],['Du lịch','Du lịch'],['Khách sạn','Khách sạn'],['mine','Bài của tôi'],['review','Cần ôn lại']].map(([id,name])=>`<button data-filter="${id}" class="chip ${filter===id?'active':''}">${name}</button>`).join('')}<select id="topic-filter" class="filter-select" aria-label="Các chủ đề khác"><option value="">Chủ đề khác</option>${[...new Set(library.map(l=>l.topic))].filter(t=>!['Văn phòng','Du lịch','Khách sạn'].includes(t)).map(t=>`<option value="${e(t)}" ${filter===t?'selected':''}>${e(t)}</option>`).join('')}</select><select id="level-filter" class="filter-select" aria-label="Độ khó"><option value="all">Mọi độ khó</option><option value="Advanced" ${levelFilter==='Advanced'?'selected':''}>Nâng cao</option><option value="Intermediate" ${levelFilter==='Intermediate'?'selected':''}>Trung cấp</option></select></div><div class="cards" id="lesson-cards">${cardsHTML(home)}</div>${home?'<div class="row" style="justify-content:center;margin-top:23px"><button class="text-btn" data-nav="library">Xem toàn bộ thư viện '+icon('next')+'</button></div>':''}<div class="import-banner local-only"><div class="banner-icon">${icon('wave')}</div><div><h3>Bất kỳ bài nghe nào cũng có thể trở thành bài luyện.</h3><p>Thêm video, audio, link YouTube hoặc ghi âm. Để AI local lo phần transcript.</p></div><button class="btn secondary" data-action="import">Tạo bài của bạn ${icon('next')}</button></div><div class="footnote"><span>12 bài tự biên soạn · Giọng tổng hợp · Luyện kỹ năng theo chủ đề TOEIC</span><button class="text-btn" data-action="help">A little progress, every day. ${icon('leaf')}</button></div>`);}
+
+function cardsHTML(home = false) {
+  const matching = filterCards();
+  if (matching.length) return matching.slice(0, home ? 6 : 1000).map(card).join('');
+  return `<div class="empty">${icon('search')}<h3>Chưa tìm thấy bài nghe</h3><p>Thử từ khoá hoặc bộ lọc khác.</p></div>`;
+}
+
+function libraryView(home = false) {
+  const topics = ['Văn phòng', 'Du lịch', 'Khách sạn'];
+  const chips = [['all','Tất cả'], ...topics.map(topic => [topic, topic]), ['mine','Bài của tôi'], ['review','Cần ôn lại']];
+  const moreTopics = [...new Set(library.map(lesson => lesson.topic))].filter(topic => !topics.includes(topic));
+  const title = home ? '<h2 id="library-heading">Khám phá bài nghe</h2>' : '<h1 id="library-heading">Thư viện bài nghe</h1>';
+  shell(`
+    ${home ? dashboardHero() + statStrip() : ''}
+    <section class="library-section" aria-labelledby="library-heading">
+      <div class="section-head library-heading">
+        <div>${title}<p>${library.length} bài nghe theo chủ đề TOEIC</p></div>
+        <button class="btn primary" data-action="import">${icon('plus')}Thêm bài nghe</button>
+        ${home ? '<button class="btn secondary library-all" data-nav="library">Xem tất cả</button>' : ''}
+      </div>
+      <div class="library-controls">
+        <div class="search">
+          ${icon('search')}<input id="search" type="search" placeholder="Tìm bài nghe, chủ đề…" aria-label="Tìm bài nghe" value="${e(query)}">
+        </div>
+        <div class="filters" role="group" aria-label="Lọc bài nghe">
+          ${chips.map(([id, name]) => `<button data-filter="${id}" class="chip ${filter === id ? 'active' : ''}" aria-pressed="${filter === id}">${name}</button>`).join('')}
+          <select id="topic-filter" class="filter-select" aria-label="Các chủ đề khác">
+            <option value="">Chủ đề khác</option>
+            ${moreTopics.map(topic => `<option value="${e(topic)}" ${filter === topic ? 'selected' : ''}>${e(topic)}</option>`).join('')}
+          </select>
+          <select id="part-filter" class="filter-select" aria-label="Lọc theo phần TOEIC">
+            <option value="all">Tất cả Part</option>
+            ${[1,2,3,4].map(n => `<option value="${n}" ${partFilter === String(n) ? 'selected' : ''}>Part ${n}</option>`).join('')}
+          </select>
+          <select id="level-filter" class="filter-select" aria-label="Độ khó">
+            <option value="all">Mọi độ khó</option>
+            <option value="Advanced" ${levelFilter === 'Advanced' ? 'selected' : ''}>Nâng cao</option>
+            <option value="Intermediate" ${levelFilter === 'Intermediate' ? 'selected' : ''}>Trung cấp</option>
+          </select>
+        </div>
+      </div>
+      <div class="cards" id="lesson-cards">${cardsHTML(home)}</div>
+    </section>
+    <div class="footnote"><span>Bài mẫu tự biên soạn · Luyện kỹ năng theo chủ đề TOEIC</span><button class="text-btn" data-action="help">${icon('help')}Cách luyện hiệu quả</button></div>`);
+}
 function go(target){if(online&&target==='practice')return openLesson(current?.id||state.lastLesson||library[0]?.id);lessonSelection++;stop();$('.shell')?.classList.remove('menu-open');page=target;if(target==='practice'){current??=library.find(l=>l.id===state.lastLesson)||library[0];index=Math.min(lp().index||0,current.segments.length-1);practiceView();}else if(target==='home'||target==='library')libraryView(target==='home');else if(target==='words')wordsView();else if(target==='progress')progressView();else settingsView();window.scrollTo({top:0});}
 async function openLesson(id){
   const selection=++lessonSelection;
@@ -150,7 +324,7 @@ async function openLesson(id){
   }
   ab=null;current=lesson;index=Math.min(lp().index||0,current.segments.length-1);state.lastLesson=id;reviewMode=false;reviewIndices=null;page='practice';persist();practiceView();window.scrollTo({top:0});}
 function practiceView(){if(online?.isWholeLesson(current))return wholePracticeView(current);player?.stop();player=null;const l=current,s=l.segments[index],a=answer(),done=practiced(l),total=l.segments.length;const complete=done===total;
-shell(`<div class="practice-head"><div class="row between"><button class="text-btn" data-nav="library">${icon('back')}Về thư viện</button><div class="row">${online&&l.custom?`<button class="text-btn" data-action="edit-timing">Sửa mốc nghe</button>`:`<button class="text-btn" data-action="edit-lesson">${icon('edit')}Sửa transcript</button>`}${l.custom?`<button class="icon-btn" data-action="delete-lesson" aria-label="Xóa bài này">${icon('trash')}</button>`:''}</div></div><div class="eyebrow" style="margin:23px 0 0">${e(l.topic)} &nbsp; / &nbsp; PART ${l.part} &nbsp; / &nbsp; ${l.level==='Advanced'?'NÂNG CAO':'TRUNG CẤP'}</div><h1>${e(l.title)}</h1><p>${e(l.source)}</p></div>${complete?`<div class="training-complete"><h2>${icon('check')} Bạn đã luyện hết bài này!</h2><p>Tiếp tục ôn các câu chưa chắc hoặc thử shadowing: nghe và nhắc lại ngay sau người nói.</p><div class="row wrap"><button class="btn soft" data-action="review-hard">Ôn câu chưa chắc</button><button class="btn secondary" data-action="restart">Luyện lại từ đầu</button></div></div>`:''}<div class="practice-grid"><div class="panel"><div class="video-stage" id="stage">${l.kind==='youtube'?'<div class="youtube-player"><div id="sentence-youtube"></div></div>':l.kind==='video'?`<video id="media" preload="metadata" playsinline src="${e(l.media)}"></video>`:`<audio id="media" preload="metadata" src="${e(l.media)}"></audio>`}${l.kind!=='youtube'&&(!l.custom||l.kind!=='video')?`<div class="stage-overlay"><div class="eyebrow">${l.custom?'YOUR PERSONAL DICTATION':'LISTEN CLOSER · PART '+l.part}</div><h2>${e(l.title)}</h2><div class="stage-wave">${Array.from({length:30},(_,i)=>`<span style="--h:${10+Math.sin(i*.83)**2*27}px;--d:${i*.06}s"></span>`).join('')}</div></div>`:''}<div class="stage-tag">${l.kind==='video'?'VIDEO':'AUDIO'} &nbsp;·&nbsp; CÂU ${index+1} / ${total}</div></div><div class="player"><div class="seek-row"><span id="current-time">${ft(s.start)}</span><input id="seek" aria-label="Vị trí phát trong câu" type="range" min="${s.start}" max="${s.end}" value="${s.start}" step=".05"><span id="end-time">${ft(s.end)}</span></div><div class="player-controls"><button class="icon-btn" data-action="prev" ${index===0?'disabled':''} aria-label="Câu trước">${icon('back')}</button><button class="icon-btn" data-action="replay" aria-label="Nghe lại câu">${icon('repeat')}</button><button class="play-btn" id="play" data-action="play" aria-label="Phát câu hiện tại">${icon('play')}</button><button class="icon-btn" data-action="next" ${index===total-1?'disabled':''} aria-label="Câu tiếp theo">${icon('next')}</button><span class="small muted" id="play-count" style="position:absolute;right:0"></span></div><div class="player-meta"><label>Tốc độ <select id="speed" class="mini-select">${[.6,.75,.85,1,1.1,1.25].map(n=>`<option value="${n}" ${n===+state.settings.speed?'selected':''}>${n}×</option>`).join('')}</select></label><label>Lặp <select id="repeat" class="mini-select">${[...new Set([1,2,3,5,0,+state.settings.repeat])].map(n=>`<option value="${n}" ${n===+state.settings.repeat?'selected':''}>${n||'∞'} lần</option>`).join('')}</select></label><label>Nghỉ <select id="gap" class="mini-select">${[...new Set([0,.5,1,2,3,5,+state.settings.gap])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${n===+state.settings.gap?'selected':''}>${n}s</option>`).join('')}</select></label><button class="text-btn" data-action="full-listen">Nghe cả bài</button><button class="text-btn" data-action="ab-toggle">Cắt đoạn A–B</button><button class="text-btn" data-action="playback-settings">${icon('settings')}Cài đặt nghe</button></div><div class="segment-info" id="segment-info"></div><div id="ab-controls" hidden class="ab-row"><label>A <input id="ab-a" type="number" step=".1" min="0" value="${s.start}"></label><label>B <input id="ab-b" type="number" step=".1" min="0" value="${s.end}"></label><button class="btn tiny secondary" data-action="mark-a">A = vị trí nghe</button><button class="btn tiny secondary" data-action="mark-b">B = vị trí nghe</button><button class="btn tiny soft" data-action="ab-apply">Lưu đoạn & nghe</button><button class="text-btn" data-action="ab-reset">Mốc transcript</button></div></div><div class="dictation"><div class="row between"><label for="answer">${reviewMode?'Ôn lại · ':''}Nghe và viết những gì bạn nghe được</label><span class="small muted">Câu ${String(index+1).padStart(2,'0')}</span></div><textarea id="answer" maxlength="20000" placeholder="Bấm phát, tập trung lắng nghe, rồi gõ câu trả lời ở đây…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">${e(a.text)}</textarea><div class="input-meta"><span id="word-count">${tokens(a.text).length} từ đã viết</span><span id="enter-hint">Tự lưu · Enter để kiểm tra</span></div><div class="dictation-actions"><div class="row"><button class="btn secondary tiny" data-action="hint">Gợi ý chữ đầu</button><button class="text-btn" data-action="reveal">Hiện đáp án</button></div><div class="row"><button id="advance-action" class="btn secondary" data-action="next" hidden>Câu tiếp theo ${icon('next')}</button><button id="primary-action" class="btn primary" data-action="check">Kiểm tra ${icon('check')}</button></div></div><div id="hint-box"></div><div id="feedback"></div></div></div><div><div class="panel panel-pad right-panel"><div class="row between"><h3>Hành trình bài nghe</h3><span class="small muted" id="done-count">${done}/${total}</span></div><div class="bar" style="margin-bottom:20px"><span id="done-progress" style="width:${done/total*100}%"></span></div><div class="sentence-list">${l.segments.map((s,i)=>{const b=lp().answers[i];return `<button class="sentence-btn ${i===index?'active':''}" data-sentence="${i}"><span class="sentence-number">${String(i+1).padStart(2,'0')}</span><span class="sentence-copy">Câu ${i+1}<small>${ft(s.start)} – ${ft(s.end)}</small></span>${b?.checks?`<span class="check-dot">${b.score}%</span>`:b?.revealed?'<span class="muted small">Đã xem</span>':''}</button>`;}).join('')}</div><div class="row wrap" style="margin-top:18px"><button class="text-btn" data-action="review-hard">${icon('repeat')}Ôn câu khó</button><button class="text-btn" data-action="export-srt">${icon('download')}SRT</button></div></div><div class="practice-tip"><div class="eyebrow">THE LITTLE THINGS MATTER</div><p>Chú ý từ nối, mạo từ và đuôi số nhiều. Nghe cả câu trước, rồi mới chia nhỏ đoạn khó.</p></div>${shortcutHTML(state.settings.shortcuts)}${l.youtubeId&&l.kind!=='youtube'?`<div class="notice">Luyện với âm thanh đã lấy từ video.<br><a href="https://www.youtube.com/watch?v=${l.youtubeId}" target="_blank" rel="noopener">Xem video gốc trên YouTube ↗</a></div>`:''}</div></div><div class="footer-controls"><span>Bỏ qua viết hoa và dấu câu · Chấp nhận một số dạng viết tắt thông dụng</span><button class="text-btn" data-action="save-word">${icon('book')}Lưu từ / cụm từ</button></div>`);
+shell(`<div class="practice-head"><div class="row between"><button class="text-btn" data-nav="library">${icon('back')}Về thư viện</button><div class="row">${online&&l.custom?`<button class="text-btn" data-action="edit-timing">Sửa mốc nghe</button>`:`<button class="text-btn" data-action="edit-lesson">${icon('edit')}Sửa transcript</button>`}${l.custom?`<button class="icon-btn" data-action="delete-lesson" aria-label="Xóa bài này">${icon('trash')}</button>`:''}</div></div><div class="eyebrow" style="margin:23px 0 0">${e(l.topic)} &nbsp; / &nbsp; PART ${l.part} &nbsp; / &nbsp; ${l.level==='Advanced'?'NÂNG CAO':'TRUNG CẤP'}</div><h1>${e(l.title)}</h1><p>${e(l.source)}</p></div>${complete?`<div class="training-complete"><h2>${icon('check')} Bạn đã luyện hết bài này!</h2><p>Tiếp tục ôn các câu chưa chắc hoặc thử shadowing: nghe và nhắc lại ngay sau người nói.</p><div class="row wrap"><button class="btn soft" data-action="review-hard">Ôn câu chưa chắc</button><button class="btn secondary" data-action="restart">Luyện lại từ đầu</button></div></div>`:''}<div class="practice-grid"><div class="panel practice-work"><div class="video-stage ${l.kind === 'youtube' || (l.custom && l.kind === 'video') ? 'stage-video' : 'stage-listening'}" id="stage">${l.kind==='youtube'?'<div class="youtube-player"><div id="sentence-youtube"></div></div>':l.kind==='video'?`<video id="media" preload="metadata" playsinline src="${e(l.media)}"></video>`:`<audio id="media" preload="metadata" src="${e(l.media)}"></audio>`}${l.kind!=='youtube'&&(!l.custom||l.kind!=='video')?`<div class="stage-overlay" aria-hidden="true"><div class="stage-wave">${Array.from({length:30},(_,i)=>`<span style="--h:${10+Math.sin(i*.83)**2*27}px;--d:${i*.06}s"></span>`).join('')}</div></div>`:''}<div class="stage-tag">${l.kind==='video'?'VIDEO':'AUDIO'} &nbsp;·&nbsp; CÂU ${index+1} / ${total}</div></div><div class="player"><div class="seek-row"><span id="current-time">${ft(s.start)}</span><input id="seek" aria-label="Vị trí phát trong câu" type="range" min="${s.start}" max="${s.end}" value="${s.start}" step=".05"><span id="end-time">${ft(s.end)}</span></div><div class="player-controls"><button class="icon-btn" data-action="prev" ${index===0?'disabled':''} aria-label="Câu trước">${icon('back')}</button><button class="icon-btn" data-action="replay" aria-label="Nghe lại câu">${icon('repeat')}</button><button class="play-btn" id="play" data-action="play" aria-label="Phát câu hiện tại">${icon('play')}</button><button class="icon-btn" data-action="next" ${index===total-1?'disabled':''} aria-label="Câu tiếp theo">${icon('next')}</button><span class="small muted" id="play-count" style="position:absolute;right:0"></span></div><div class="player-meta"><label>Tốc độ <select id="speed" class="mini-select">${[.6,.75,.85,1,1.1,1.25].map(n=>`<option value="${n}" ${n===+state.settings.speed?'selected':''}>${n}×</option>`).join('')}</select></label><label>Lặp <select id="repeat" class="mini-select">${[...new Set([1,2,3,5,0,+state.settings.repeat])].map(n=>`<option value="${n}" ${n===+state.settings.repeat?'selected':''}>${n||'∞'} lần</option>`).join('')}</select></label><label>Nghỉ <select id="gap" class="mini-select">${[...new Set([0,.5,1,2,3,5,+state.settings.gap])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${n===+state.settings.gap?'selected':''}>${n}s</option>`).join('')}</select></label><button class="text-btn" data-action="full-listen">Nghe cả bài</button><button class="text-btn" data-action="ab-toggle">Cắt đoạn A–B</button><button class="text-btn" data-action="playback-settings">${icon('settings')}Cài đặt nghe</button></div><div class="segment-info" id="segment-info"></div><div id="ab-controls" hidden class="ab-row"><label>A <input id="ab-a" type="number" step=".1" min="0" value="${s.start}"></label><label>B <input id="ab-b" type="number" step=".1" min="0" value="${s.end}"></label><button class="btn tiny secondary" data-action="mark-a">A = vị trí nghe</button><button class="btn tiny secondary" data-action="mark-b">B = vị trí nghe</button><button class="btn tiny soft" data-action="ab-apply">Lưu đoạn & nghe</button><button class="text-btn" data-action="ab-reset">Mốc transcript</button></div></div><div class="dictation"><div class="row between"><label for="answer">${reviewMode?'Ôn lại · ':''}Nghe và viết những gì bạn nghe được</label><span class="small muted">Câu ${String(index+1).padStart(2,'0')}</span></div><textarea id="answer" maxlength="20000" placeholder="Bấm phát, tập trung lắng nghe, rồi gõ câu trả lời ở đây…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">${e(a.text)}</textarea><div class="input-meta"><span id="word-count">${tokens(a.text).length} từ đã viết</span><span id="enter-hint">Tự lưu · Enter để kiểm tra</span></div><div class="dictation-actions"><div class="row"><button class="btn secondary tiny" data-action="hint">Gợi ý chữ đầu</button><button class="text-btn" data-action="reveal">Hiện đáp án</button></div><div class="row"><button id="advance-action" class="btn secondary" data-action="next" hidden>Câu tiếp theo ${icon('next')}</button><button id="primary-action" class="btn primary" data-action="check">Kiểm tra ${icon('check')}</button></div></div><div id="hint-box"></div><div id="feedback"></div></div></div><div><div class="panel panel-pad right-panel"><div class="row between"><h3>Hành trình bài nghe</h3><span class="small muted" id="done-count">${done}/${total}</span></div><div class="bar" style="margin-bottom:20px"><span id="done-progress" style="width:${done/total*100}%"></span></div><div class="sentence-list">${l.segments.map((s,i)=>{const b=lp().answers[i];return `<button class="sentence-btn ${i===index?'active':''}" data-sentence="${i}"><span class="sentence-number">${String(i+1).padStart(2,'0')}</span><span class="sentence-copy">Câu ${i+1}<small>${ft(s.start)} – ${ft(s.end)}</small></span>${b?.checks?`<span class="check-dot">${b.score}%</span>`:b?.revealed?'<span class="muted small">Đã xem</span>':''}</button>`;}).join('')}</div><div class="row wrap" style="margin-top:18px"><button class="text-btn" data-action="review-hard">${icon('repeat')}Ôn câu khó</button><button class="text-btn" data-action="export-srt">${icon('download')}SRT</button></div></div><div class="practice-tip"><div class="eyebrow">GỢI Ý LUYỆN NGHE</div><p>Chú ý từ nối, mạo từ và đuôi số nhiều. Nghe cả câu trước, rồi mới chia nhỏ đoạn khó.</p></div>${shortcutHTML(state.settings.shortcuts)}${l.youtubeId&&l.kind!=='youtube'?`<div class="notice">Luyện với âm thanh đã lấy từ video.<br><a href="https://www.youtube.com/watch?v=${l.youtubeId}" target="_blank" rel="noopener">Xem video gốc trên YouTube ↗</a></div>`:''}</div></div><div class="footer-controls"><span>Bỏ qua viết hoa và dấu câu · Chấp nhận một số dạng viết tắt thông dụng</span><button class="text-btn" data-action="save-word">${icon('book')}Lưu từ / cụm từ</button></div>`);
   const media=l.kind==='youtube'?(embeddedMedia=online.mountYouTube($('#sentence-youtube'),l.youtubeId)):$('#media');player=new SegmentPlayer(media,{onState:playbackStatus});refreshBounds();media.addEventListener('loadedmetadata',refreshBounds);media.playbackRate=+state.settings.speed;media.addEventListener('error',()=>{if(l.kind==='youtube'){player?.stop();return;}toast('Không mở được media. Thử đổi file sang MP3 hoặc MP4 (H.264/AAC).',true);});media.addEventListener('timeupdate',()=>{if($('#seek')){$('#seek').value=media.currentTime;$('#current-time').textContent=ft(media.currentTime);}});media.addEventListener('pause',()=>setPlaying(false));media.addEventListener('play',()=>setPlaying(true));if(a.hints)showHint(false);if(a.checks||a.revealed)showFeedback();
 }
 function setPlaying(value){playing=value;$('#play')?.setAttribute('aria-label',value?'Tạm dừng':'Phát câu hiện tại');if($('#play'))$('#play').innerHTML=icon(value?'pause':'play');$('#stage')?.classList.toggle('playing',value);}
@@ -223,7 +397,12 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
   if(btn.dataset.deleteWord){state.words=state.words.filter(w=>w.id!==btn.dataset.deleteWord);persist();wordsView();return;}
   if(btn.dataset.wordGrade){const w=state.words.find(w=>w.id===reviewWordIds[wordReviewIndex]);const intervals=[1,3,7,14,30];if(btn.dataset.wordGrade==='again'){w.stage=0;w.due=dayKey();}else{w.stage=Math.min((w.stage||0)+1,intervals.length);const d=new Date();d.setDate(d.getDate()+intervals[w.stage-1]);w.due=dayKey(d);}persist();wordReviewIndex++;wordReview();return;}
   const action=btn.dataset.action;if(!action)return;
-  if(action==='menu')$('.shell').classList.toggle('menu-open');
+  if(action==='menu'){
+    const open = $('.shell').classList.toggle('menu-open');
+    $('.mobile-menu').setAttribute('aria-expanded', open);
+    if (open) $('.sidebar .brand').focus();
+    else $('.mobile-menu').focus();
+  }
   else if(action==='help')help();else if(action==='import')openImport();else if(action==='close-modal')closeModal();
   else if(action==='play') {if(playing||player?.active){stop();}else await playSegment(true);}
   else if(action==='replay')await playSegment();else if(action==='prev')switchSentence(index-1);else if(action==='next')nextSentence();
@@ -269,6 +448,11 @@ document.addEventListener('change',async event=>{const el=event.target;try{
 document.addEventListener('submit',event=>{if(event.target.id==='word-form'){event.preventDefault();const word=$('#new-word').value.trim();if(!word)return;if(state.words.some(w=>w.word.toLowerCase()===word.toLowerCase()))return toast('Từ này đã có trong sổ tay.');state.words.push({id:crypto.randomUUID(),word,note:$('#new-note').value,context:page==='practice'?current.segments[index].text:'',lessonId:page==='practice'?current.id:null,due:dayKey(),stage:0});persist();dialog.close();toast('Đã lưu vào sổ tay.');if(page==='words')wordsView();}});
 dialog.addEventListener('cancel',event=>{event.preventDefault();closeModal();});dialog.addEventListener('close',()=>{$$('audio,video',dialog).forEach(m=>m.pause());cleanupRecording();});
 document.addEventListener('keydown',event=>{
+  if (event.key === 'Escape' && !dialog.open && $('.shell')?.classList.contains('menu-open')) {
+    event.preventDefault();
+    $('.mobile-menu').click();
+    return;
+  }
   if(event.target.matches?.('[data-hotkey]')){event.preventDefault();if(event.isComposing||event.repeat)return;const combo=keyCombo(event);if(!combo)return;if(!validShortcut(combo)){$('#playback-error').textContent='Dùng tổ hợp có Ctrl/Alt/Meta; tránh phím tải lại / đóng trang.';return;}event.target.dataset.combo=combo;event.target.value=displayCombo(combo);$('#playback-error').textContent='';return;}
   if(page!=='practice'||online?.isWholeLesson(current)||dialog.open||event.isComposing||event.keyCode===229||event.repeat)return;
   if(event.target.id==='answer'&&event.key==='Enter'&&!event.altKey&&!event.metaKey){event.preventDefault();submitAnswer();return;}
