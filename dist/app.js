@@ -3,6 +3,8 @@ import {MAX_UPLOAD_BYTES,MAX_UPLOAD_LABEL} from './limits.js';
 import {escapeHTML as e,compare,tokens,parseSubtitles,formatTime as ft,dayKey} from './core.js';
 import {SegmentPlayer,segmentBounds,defaultShortcuts,keyCombo,displayCombo,validShortcut,submissionAction} from './practice.js';
 import {languageHTML,shortcutHTML,playbackForm} from './learning-ui.js';
+import { gradeLevelReview, newDeckWords, parseWordDetails, reviewQueue, spellingMatches, toeicDecks, wordDetails, wordKey, wordLevel } from './vocabulary.js';
+import { notebookEntries, vocabularyDetailRow, vocabularyForm, vocabularyLevelCard, vocabularyPage, vocabularyStudyCard, vocabularySummary } from './vocabulary-ui.js';
 const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
 const paths={wave:'M3 10v4m4-8v12m5-16v20m5-17v14m4-10v6',home:'m3 10 9-7 9 7v10H3zm6 10v-7h6v7',library:'M4 4h5v16H4zm8 0h4v16h-4zm6 1 3-1 4 15-3 1',play:'m8 5 11 7-11 7Z',pause:'M7 5h3v14H7zm7 0h3v14h-3',back:'m14 6-6 6 6 6',next:'m10 6 6 6-6 6',repeat:'M18 3l3 3-3 3M3 11V9a3 3 0 0 1 3-3h15M6 21l-3-3 3-3m15-2v2a3 3 0 0 1-3 3H3',book:'M12 5c-4-3-8-1-9 0v15c3-2 6-2 9 0 3-2 6-2 9 0V5c-3-2-6-2-9 0Zm0 0v15',chart:'M4 20V11m7 9V4m7 16v-7M2 21h20',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6 2 3 3-1 1 3 3 2-1 3 1 3-3 2-1 3-3-1-2 3-2-3-3 1-1-3-3-2 1-3-1-3 3-2 1-3 3 1Z',plus:'M12 5v14M5 12h14',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 6 6',upload:'M12 16V3m-5 5 5-5 5 5M3 14v7h18v-7',mic:'M9 4a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2m-7 9v4m-4 0h8',link:'m9 15 6-6M8 17l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2-1 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',check:'m5 12 4 4L20 5',close:'m6 6 12 12M6 18 18 6',clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4v6l4 2',target:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',flame:'M12 2c1 6 7 7 7 13a7 7 0 0 1-14 0c0-3 1-5 4-8 0 4 2 5 3 5 2-2 1-6 0-10Z',help:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM9 8a3 3 0 0 1 6 0c0 3-3 2-3 5m0 3v1',download:'M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',edit:'m15 4 5 5M4 16 16 4a3 3 0 0 1 4 4L8 20l-5 1Z',menu:'M4 6h16M4 12h16M4 18h16',headphones:'M4 14v-3a8 8 0 0 1 16 0v3M4 13H2v7h5v-7Zm16 0h2v7h-5v-7Z',building:'M4 21V6h11v15m0-11h5v11M8 9h3m-3 4h3m-3 4h3M2 21h20',plane:'m2 13 8-2V4l2-2 2 2v7l8 2v3l-8-1v5l3 2H7l3-2v-5l-8 1Z',case:'M3 7h18v13H3Zm5 0V3h8v4M3 11c6 4 12 4 18 0m-9 0v4',hotel:'M3 21V3h18v18M8 7h2m4 0h2M8 11h2m4 0h2M9 21v-5h6v5',box:'m3 7 9-5 9 5v12l-9 4-9-4Zm0 0 9 5 9-5m-9 5v11M7 5l10 5',users:'M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-7 16v-3c0-6 14-6 14 0v3m1-16a3 3 0 0 1 0 6m2 3c3 0 3 4 3 7',leaf:'M20 3C6 1 1 8 6 15c7 6 15-1 14-12ZM3 21 17 7',food:'M4 3v7h6V3M7 3v19m10-19c-4 6-4 10 1 10m0-10v19',wallet:'M3 6h17v15H3Zm0 0V3h15v3m-3 6h7v5h-7Z',store:'M3 10h18l-2-7H5ZM4 10v11h16V10M9 21v-7h6v7',speaker:'m3 9 10-5v16L3 15Zm10-5v16m4-12c3 2 3 6 0 8m3-11c5 4 5 10 0 14'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]||paths.wave}"/></svg>`;
@@ -144,7 +146,7 @@ function shell(content) {
     home: ['home', 'Tổng quan'],
     library: ['library', 'Thư viện bài nghe'],
     practice: ['headphones', 'Luyện dictation'],
-    words: ['book', 'Sổ tay từ vựng'],
+    words: ['book', 'Học từ vựng'],
     progress: ['chart', 'Tiến độ của tôi'],
     settings: ['settings', 'Cài đặt'],
   };
@@ -344,11 +346,21 @@ function submitAnswer(){if(submissionAction(answer(),$('#answer').value)==='next
 function checkAnswer(){if(state.settings.stopOnCheck)stop();const a=answer();a.text=$('#answer').value;if(!tokens(a.text).length)return toast('Hãy viết câu bạn nghe được trước khi kiểm tra.');const r=compare(current.segments[index].text,a.text);if(!a.checks){a.firstScore=r.score;a.firstAssisted=!!(a.hints||a.revealed);}a.checks++;a.score=r.score;a.checkedText=a.text;if(online){a.gradedAt=Math.max(Date.now(),(a.gradedAt||0)+1);a.editedAt=a.gradedAt;}today().checks++;persist(true);showFeedback();updateSentenceBadges();if(state.settings.autoNext&&r.score===100&&index<current.segments.length-1){const checkedIndex=index,checkedLesson=current.id;setTimeout(()=>{if(page==='practice'&&current.id===checkedLesson&&index===checkedIndex&&submissionAction(answer())==='next'&&answer().score===100)nextSentence();},1400);}}
 function updateSentenceBadges(){if($('#done-count'))$('#done-count').textContent=practiced(current)+'/'+current.segments.length;if($('#done-progress'))$('#done-progress').style.width=practiced(current)/current.segments.length*100+'%';const b=$(`[data-sentence="${index}"]`);if(b){b.querySelector('.check-dot')?.remove();b.insertAdjacentHTML('beforeend',`<span class="check-dot">${answer().score??'Đã xem'}${answer().score!==undefined?'%':''}</span>`);}}
 function reviewHard(){const ids=current.segments.map((_,i)=>i).filter(i=>{const a=lp().answers[i];return a&&(a.revealed||a.hints||a.checks&&a.score<90);});if(!ids.length)return toast('Chưa có câu cần ôn. Hãy luyện và kiểm tra vài câu trước.');reviewMode=true;reviewIndices=ids;switchSentence(ids[0]);toast('Lượt ôn gồm '+ids.length+' câu chưa chắc.');}
-function wordsView(){const words=state.words;const due=words.filter(w=>!w.due||w.due<=dayKey());shell(`<div class="hero"><div><div class="eyebrow">KEEP THE WORDS THAT MATTER</div><h1>Từ đã gặp.<br><span>Lần sau sẽ nhớ.</span></h1><p>${words.length} từ / cụm từ đã lưu · ${due.length} từ đến lượt ôn hôm nay</p></div><button class="btn primary" data-action="new-word">${icon('plus')}Thêm từ</button></div><div class="row between" style="margin-bottom:22px"><p class="muted small" style="margin:0">Ôn lại sau 1, 3, 7, rồi 14 ngày. Ghi nghĩa theo ngữ cảnh của bạn.</p><button class="btn soft" data-action="review-words">${icon('repeat')}Ôn hôm nay (${due.length})</button></div><div class="cards">${words.length?words.map(w=>`<div class="word-card"><div class="row between"><h3>${e(w.word)}</h3><button class="icon-btn" data-delete-word="${w.id}" aria-label="Xóa ${e(w.word)}">${icon('trash')}</button></div>${w.kind?`<span class="phrase-type">${w.kind==='phrasal'?'Phrasal verb':'Collocation'}</span>`:''}<p>${e(w.context||'Từ vựng cá nhân')}</p><input class="word-note" aria-label="Nghĩa của ${e(w.word)}" data-word-note="${w.id}" value="${e(w.note)}" placeholder="Thêm nghĩa / ghi chú của bạn…"><div class="row between"><span class="small muted">${w.due<=dayKey()?'Đến lượt ôn':'Ôn ngày '+e(w.due)}</span>${w.lessonId?`<button class="text-btn" data-lesson="${w.lessonId}">Bài gốc ${icon('next')}</button>`:''}</div></div>`).join(''):`<div class="empty">${icon('book')}<h3>Những từ khó xứng đáng một chỗ riêng.</h3><p>Trong lúc luyện, chọn “Lưu từ / cụm từ” để tạo sổ tay và ôn lại theo lịch.</p><button class="btn primary" data-nav="practice">Bắt đầu luyện nghe</button></div>`}</div>`);}
+
+const vocabularyFilters = { tab: 'notebook', query: '', type: 'all', openDeck: 'office' };
+let vocabularySession = null;
+
+function wordsView() {
+  shell(vocabularyPage(state.words, vocabularyFilters, icon));
+}
+
+function refreshNotebook() {
+  $('#vocab-notebook').innerHTML = notebookEntries(state.words, vocabularyFilters.query, vocabularyFilters.type, icon);
+}
 function progressView(){const s=stats();const dates=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));return dayKey(d);});const max=Math.max(60,...dates.map(d=>state.days[d]?.seconds||0));shell(`<div class="hero"><div><div class="eyebrow">SMALL STEPS. VISIBLE PROGRESS.</div><h1>Mỗi lần nghe,<br><span>đều được ghi nhận.</span></h1><p>Tiến bộ đến từ những phiên tập trung đều đặn.</p></div><button class="btn secondary" data-action="export-state">${icon('download')}Sao lưu tiến độ</button></div>${statStrip()}<div class="progress-grid"><div class="panel panel-pad"><div class="section-head"><h3 style="margin:0">Nhịp học 7 ngày qua</h3><span class="small muted">Phút nghe thực tế</span></div><div class="chart">${dates.map(d=>{const n=state.days[d]?.seconds||0;return `<div class="chart-col"><b>${(n/60).toFixed(1)}</b><div class="column" style="height:${n/max*100}%"></div><small>${d.slice(8)}/${d.slice(5,7)}</small></div>`;}).join('')}</div></div><div class="panel panel-pad"><div class="eyebrow">YOUR NEXT CHAPTER</div><div class="score-big">900<small>+</small></div><p class="muted small" style="margin-top:15px">Mục tiêu TOEIC tổng điểm bạn hướng đến.</p><div class="notice">Độ chính xác dictation là chỉ số luyện tập, không quy đổi thành điểm TOEIC. Một số lần chấm có dùng gợi ý hoặc xem đáp án.</div><p class="small muted" style="margin:15px 0 0">${s.complete} bài đã luyện hết · ${streak()} ngày liên tiếp</p></div></div><div class="panel panel-pad" style="margin-top:23px"><h3>Các bài đã luyện</h3>${library.filter(l=>practiced(l)).map(l=>{const answers=Object.values(lp(l).answers).filter(a=>a.checks);const avg=answers.length?Math.round(answers.reduce((s,a)=>s+a.firstScore,0)/answers.length):0;return `<div class="history-row"><div style="flex:1"><b>${e(l.title)}</b><div class="small muted" style="margin-top:6px">${practiced(l)}/${l.segments.length} câu · Lần chấm đầu ${answers.length?avg+'%':'—'}</div></div><div class="bar"><span style="width:${practiced(l)/l.segments.length*100}%"></span></div><button class="btn secondary tiny" data-lesson="${l.id}">Tiếp tục</button></div>`;}).join('')||'<p class="muted small">Chưa có bài đã luyện. Một câu đầu tiên cũng là một khởi đầu.</p>'}</div>`);}
 function settingsView(){if(online){onlineSettingsView();return;}shell(`<div class="hero"><div><div class="eyebrow">MAKE THIS SPACE YOURS</div><h1>Học theo<br><span>nhịp của bạn.</span></h1><p>Một không gian cá nhân, chạy ngay trên máy của bạn.</p></div></div><div class="settings-grid"><section class="panel panel-pad"><h3>Thói quen luyện tập</h3><button class="btn secondary" data-action="playback-settings">${icon('settings')}Cài đặt nghe & phím tắt</button><div class="notice">Enter lần đầu kiểm tra, lần tiếp theo sang câu. Sửa đáp án để chấm lại. Bộ dịch Anh–Việt ${status.translation?'đã sẵn sàng offline':'chưa được cài; chạy setup-ai.cmd'}.</div><div class="field"><label for="daily-goal">Mục tiêu nghe mỗi ngày</label><select id="daily-goal">${[5,10,15,20,30,45,60].map(v=>`<option value="${v}" ${+state.settings.goal===v?'selected':''}>${v} phút</option>`).join('')}</select></div><label class="toggle-row"><span>Tự sang câu khi đạt 100%</span><input id="auto-next" type="checkbox" ${state.settings.autoNext?'checked':''}></label><div class="notice">Phần luyện tập luôn bỏ qua viết hoa và dấu câu. “I'm” và “I am” được xem là tương đương; số viết bằng chữ và bằng chữ số vẫn được chấm khác nhau.</div></section><section class="panel panel-pad"><div class="row between"><h3>Whisper trên máy</h3><span class="status-pill ${status.ai?'':'warn'}">${status.ai?'Thư viện AI sẵn sàng':'Chưa cài AI'}</span></div><div class="field"><label for="model">Mô hình nhận dạng tiếng Anh</label><select id="model">${[['tiny.en','Tiny · Nhanh nhất · ~75 MB'],['base.en','Base · Cân bằng · ~145 MB'],['small.en','Small · Ưu tiên độ chính xác · ~486 MB']].map(([v,label])=>`<option value="${v}" ${state.settings.model===v?'selected':''}>${label}</option>`).join('')}</select><small>Chạy CPU với INT8. Mỗi mô hình chỉ tải một lần; sau đó dùng offline. Model lớn có thể xử lý chậm hơn thời lượng bài nghe.</small></div><div class="row between"><span class="small muted" id="model-status">${status.models?.[state.settings.model]?'Mô hình đã có trên máy.':'Chưa tải mô hình này.'}</span><button class="btn secondary" data-action="download-model" ${!status.ai?'disabled':''}>${icon('download')}Tải mô hình</button></div><div id="settings-job"></div>${!status.ai?'<div class="notice">Mở thư mục dự án và chạy <b>setup-ai.cmd</b>, rồi tải lại trang.</div>':''}</section>${storageHTML(storage)}<section class="panel panel-pad"><h3>Dữ liệu và sao lưu</h3><p class="muted small">${storage.mode==='supabase'?'Tiến độ và bài riêng được lưu trên cloud. Xuất JSON để có bản sao tiến độ.':'Tiến độ, từ vựng và cài đặt được lưu tại server local. File nghe và bài cá nhân nằm trong thư mục data.'}</p><div class="row wrap"><button class="btn secondary" data-action="export-state">${icon('download')}Xuất tiến độ JSON</button><label class="btn secondary">${icon('upload')}Nhập tiến độ<input type="file" id="restore-state" accept="application/json,.json" hidden></label></div><div class="notice">JSON chỉ chứa tiến độ, từ vựng và cài đặt. ${storage.mode==='supabase'?'Audio và transcript cần sao lưu riêng từ Supabase.':'Để sao lưu cả media và bài riêng, sao chép thư mục <b>data</b>.'} Nhập JSON sẽ thay thế tiến độ hiện tại.</div></section><section class="panel panel-pad"><h3>Về Dicta</h3><p class="muted small">Web luyện nghe chép chính tả cá nhân. Chế độ local không cần tài khoản hoặc API key. Nhận dạng và dịch chạy trên máy; khi bật cloud, audio và dữ liệu học được lưu trên Supabase. YouTube, tải mô hình và cloud cần Internet.</p><p class="muted small">12 bài mẫu tự biên soạn có giọng tổng hợp Microsoft Zira (Mỹ) và hình nền động đơn giản. Thêm video thật của bạn để đa dạng giọng đọc.</p><a class="about-link" href="https://www.ets.org/toeic/about/listening-reading.html" target="_blank" rel="noopener">Tham khảo cấu trúc Listening từ ETS ↗</a></section></div>`);}
 function onlineSettingsView(){shell(`<section class="hero"><div><h1>Cài đặt</h1><p>Điều chỉnh cách luyện và đồng bộ tiến độ.</p></div></section><div class="settings-grid">${online.accountPanel()}<section class="panel panel-pad"><h3>Thói quen luyện tập</h3><button class="btn secondary" data-action="playback-settings">${icon('settings')}Cài đặt nghe & phím tắt</button><div class="field"><label for="daily-goal">Mục tiêu nghe mỗi ngày</label><select id="daily-goal">${[5,10,15,20,30,45,60].map(v=>`<option value="${v}" ${+state.settings.goal===v?'selected':''}>${v} phút</option>`).join('')}</select></div><label class="toggle-row"><span>Tự sang câu khi đạt 100%</span><input id="auto-next" type="checkbox" ${state.settings.autoNext?'checked':''}></label></section><section class="panel panel-pad"><h3>Sao lưu tiến độ</h3><button class="btn secondary" data-action="export-state">${icon('download')}Xuất tiến độ JSON</button></section><section class="panel panel-pad"><h3>Thêm bài cá nhân</h3><p class="muted small">Tải audio hoặc dán link YouTube, rồi thêm lời thoại.</p><button class="btn secondary" data-action="import">Thêm bài riêng</button></section></div>`);}
-function modal(title,body){lastFocus=document.activeElement;dialog.innerHTML=`<div class="modal-head"><h2>${title}</h2><button class="icon-btn" data-action="close-modal" aria-label="Đóng">${icon('close')}</button></div><div class="modal-body">${body}</div>`;if(!dialog.open)dialog.showModal();}
+function modal(title,body){if(!dialog.open)lastFocus=document.activeElement;dialog.innerHTML=`<div class="modal-head"><h2>${title}</h2><button class="icon-btn" data-action="close-modal" aria-label="Đóng">${icon('close')}</button></div><div class="modal-body">${body}</div>`;if(!dialog.open)dialog.showModal();}
 function closeModal(){if(activeJob)return toast('Tác vụ AI đang chạy. Hãy chờ hoặc chọn Hủy tác vụ.');cleanupRecording();dialog.close();lastFocus?.focus?.();}
 function help(){modal('Một phiên dictation hiệu quả',`<div class="article"><p class="muted">Dành 15 phút tập trung cho 1–2 bài. Ưu tiên nghe rõ chi tiết thay vì chỉ đoán ý chính.</p><ol><li><b>Nghe cả câu ở tốc độ 1×.</b> Chưa mở đáp án. Ghi lại những từ chắc chắn nghe được.</li><li><b>Nghe lặp và hoàn thiện.</b> Dùng tốc độ 0.85× hoặc vòng lặp A–B cho đoạn khó. Quay lại 1× sau đó.</li><li><b>Kiểm tra từng từ.</b> Chú ý từ bị thiếu, đuôi số nhiều, thì và từ chức năng. Điểm là độ khớp văn bản, không đánh giá toàn bộ khả năng nghe hiểu.</li><li><b>Nghe lại sau khi hiểu.</b> Đọc transcript, nghe lại rồi thử nhắc theo (shadowing). Lưu cụm từ còn lạ.</li><li><b>Ôn lại.</b> Dùng “Ôn câu khó” trong bài hoặc ôn từ vựng đến hạn.</li></ol><div class="notice">Thư viện là nội dung tự biên soạn theo các tình huống công việc. Tham khảo cấu trúc bài Listening gồm Part 1–4 từ <a href="https://www.ets.org/toeic/about/listening-reading.html" target="_blank" rel="noopener">ETS</a>. Dicta không phải đề thi chính thức và không liên kết với ETS.</div></div>`);}
 function openImport(mode='file'){stop();let savedDraft;try{savedDraft=JSON.parse(localStorage.getItem('dicta-draft')||'null');}catch{}if(savedDraft){draft=savedDraft;renderEditor();toast('Đã mở lại bản nháp chưa lưu.');return;}draft=null;importMode=mode;renderImport();}
@@ -362,9 +374,144 @@ function collectDraft(){if(!$('#lesson-title'))return;draft.title=$('#lesson-tit
 async function saveLesson(){collectDraft();try{const dur=$('#editor-media').duration;let prev=-1;for(const s of draft.segments){if(s.start<0||s.end<=s.start||s.start<prev||!s.text.trim()||(Number.isFinite(dur)&&s.end>dur+.5))throw new Error('Kiểm tra từng câu: nội dung không trống, mốc bắt đầu tăng dần, kết thúc sau bắt đầu và trong thời lượng file.');prev=s.start;}if(!draft.segments.length)throw new Error('Thêm ít nhất một câu transcript.');const saved=await api('/api/lessons'+(draft.id?'/'+draft.id:''),{method:draft.id?'PUT':'POST',body:JSON.stringify(draft)});library=await api('/api/library');if(draft.id&&state.progress[draft.id]){delete state.progress[draft.id];persist();}storeDraft(null);dialog.close();openLesson(saved.id);toast('Đã lưu bài nghe. Bắt đầu thôi!');}catch(err){$('#editor-error').textContent=err.message;}}
 function cleanupRecording(){clearInterval(recordTimer);if(record&&record.state==='recording'){record.onstop=null;record.stop();}recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;record=null;}
 async function toggleRecording(){if(record?.state==='recording'){record.stop();return;}try{recordStream=await navigator.mediaDevices.getUserMedia({audio:true});const type=['audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));record=new MediaRecorder(recordStream,type?{mimeType:type}:undefined);const chunks=[];record.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data);};record.onstop=()=>{clearInterval(recordTimer);recordStream?.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks,{type:record.mimeType});const file=new File([blob],'Recording-'+Date.now()+(record.mimeType.includes('mp4')?'.m4a':'.webm'),{type:record.mimeType});record=null;$('#record-button').innerHTML=icon('mic')+'Ghi âm lại';$('#record-status').classList.remove('recording');handleMedia(file);};record.start(1000);let seconds=0;$('#record-button').textContent='Dừng & dùng bản ghi';$('#record-status').classList.add('recording');recordTimer=setInterval(()=>{$('#record-time').textContent=ft(++seconds);if(seconds>=1800)record.stop();},1000);}catch(err){cleanupRecording();toast('Không truy cập được microphone. Kiểm tra quyền của trình duyệt hoặc tải file ghi âm lên.',true);}}
-function wordModal(){const selected=window.getSelection()?.toString().trim();const wrong=page==='practice'?compare(current.segments[index].text,answer().text).diff.find(d=>d.type!=='correct')?.expected:'';modal('Giữ lại một từ hay',`<form id="word-form"><div class="field"><label for="new-word">Từ hoặc cụm từ</label><input id="new-word" required maxlength="150" value="${e(selected||wrong||'')}"></div><div class="field"><label for="new-note">Nghĩa / ghi chú của bạn</label><input id="new-note" maxlength="500" placeholder="Ví dụ: bring forward = dời lên sớm hơn"></div><div class="modal-footer"><button class="btn primary" type="submit">${icon('book')}Lưu vào sổ tay</button></div></form>`);}
-let reviewWordIds=[],wordReviewIndex=0;
-function wordReview(){const w=state.words.find(w=>w.id===reviewWordIds[wordReviewIndex]);if(!w){dialog.close();toast('Bạn đã ôn hết lượt hôm nay.');wordsView();return;}modal(`Ôn từ · ${wordReviewIndex+1}/${reviewWordIds.length}`,`<div style="text-align:center;padding:20px 0"><div class="eyebrow">THỬ NHỚ NGHĨA TRƯỚC KHI LẬT THẺ</div><h1 style="margin:25px 0">${e(w.word)}</h1><p class="muted small">${e(w.context||'')}</p><button class="btn secondary" data-action="flip-word">Xem ghi chú</button><div id="word-back" hidden style="margin-top:20px"><p>${e(w.note||'Chưa có ghi chú. Bạn có thể thêm nghĩa ở sổ tay.')}</p><div class="row" style="justify-content:center"><button class="btn secondary" data-word-grade="again">Cần ôn lại</button><button class="btn primary" data-word-grade="known">Đã nhớ</button></div></div></div>`);}
+
+function wordModal(entry) {
+  const segment = page === 'practice' ? current?.segments[index] : null;
+  const selected = window.getSelection()?.toString().trim();
+  const missing = segment && !entry ? compare(segment.text, answer().text).diff.find(item => item.type !== 'correct')?.expected : '';
+  modal(entry ? 'Sửa từ' : 'Thêm từ vào sổ tay',
+    vocabularyForm(entry, { word: selected || missing || '', context: segment?.text || '' }));
+}
+
+function saveVocabularyEntry(form) {
+  const word = $('#new-word').value.trim();
+  if (!word) return;
+  const entry = state.words.find(item => item.id === form.dataset.wordId);
+  if (state.words.some(item => item !== entry && wordKey(item.word) === wordKey(word))) {
+    return toast('Từ này đã có trong sổ tay.');
+  }
+  const family = $$('[data-vocab-row="family"]', form).map(row => ({
+    part: $('[name="family-part"]', row).value,
+    word: $('[name="family-word"]', row).value,
+    note: $('[name="family-note"]', row).value,
+  }));
+  const prepositions = $$('[data-vocab-row="preposition"]', form).map(row => ({
+    phrase: $('[name="preposition-phrase"]', row).value,
+    meaning: $('[name="preposition-meaning"]', row).value,
+    sourceIndex: row.dataset.sourceIndex,
+  }));
+  const previousPrepositions = wordDetails(entry ?? { word: form.dataset.detailWord }).prepositions;
+  let details;
+  try {
+    details = parseWordDetails(family, prepositions, { headword: word, previousPrepositions });
+  } catch (error) {
+    $('#vocab-form-error').textContent = error.message;
+    return;
+  }
+  const draft = {
+    ...details,
+    word,
+    note: $('#new-note').value.trim(),
+    kind: $('#new-kind').value,
+    context: $('#new-context').value.trim(),
+  };
+  if (entry) Object.assign(entry, draft);
+  else state.words.push({ ...draft, id: crypto.randomUUID(), lessonId: page === 'practice' ? current?.id : null, stage: 0, due: dayKey() });
+  persist(true);
+  dialog.close();
+  if (page === 'words') {
+    vocabularyFilters.tab = 'notebook';
+    wordsView();
+    $('#vocab-query').focus();
+  }
+  toast('Đã lưu vào sổ tay.');
+}
+
+function addVocabularyFromDeck(deckId, entryIndex) {
+  const deck = toeicDecks.find(item => item.id === deckId);
+  if (!deck) return;
+  const available = newDeckWords(deck, state.words);
+  const selected = entryIndex === undefined ? available : available.filter(entry => entry === deck.entries[+entryIndex]);
+  if (!selected.length) return;
+  const due = dayKey();
+  state.words.push(...selected.map(entry => ({ ...entry, id: crypto.randomUUID(), due, stage: 0 })));
+  persist(true);
+  vocabularyFilters.openDeck = deckId;
+  wordsView();
+  $(`#vocab-deck-${deckId} summary`)?.focus();
+  toast(`Đã thêm ${selected.length} từ vào sổ tay.`);
+}
+
+function startVocabularyReview(mode, missedIds = null) {
+  const due = reviewQueue(state.words, mode);
+  const ids = missedIds ? due.filter(id => missedIds.includes(id)) : due;
+  if (!ids.length) return toast('Bạn đã ôn hết từ đến hạn.');
+  vocabularyFilters.tab = 'notebook';
+  vocabularySession = { mode, ids, index: 0, correct: 0, wrong: 0, revealed: false, result: null, typed: '', prepared: false, levelResult: null, missedIds: [] };
+  showVocabularyReview();
+}
+
+function showVocabularyReview() {
+  const session = vocabularySession;
+  const word = state.words.find(entry => entry.id === session.ids[session.index]);
+  if (!word) {
+    modal('Kết quả ôn tập', vocabularySummary(session));
+    $('.modal-body button')?.focus();
+    return;
+  }
+  if (session.mode === 'level') {
+    modal('Luyện theo level', vocabularyLevelCard(word, session));
+    ($('#vocab-level-next') || $('#vocab-level-start') || $('#level-answer-0'))?.focus();
+    return;
+  }
+  modal(session.mode === 'spelling' ? 'Gõ từ tiếng Anh' : 'Ôn thẻ từ vựng', vocabularyStudyCard(word, session));
+  ($('.vocab-review input') || $('.vocab-review button'))?.focus();
+}
+
+function advanceVocabularyReview() {
+  if (!vocabularySession || vocabularySession.result === null) return;
+  vocabularySession.index++;
+  vocabularySession.revealed = false;
+  vocabularySession.prepared = false;
+  vocabularySession.levelResult = null;
+  vocabularySession.result = null;
+  vocabularySession.typed = '';
+  showVocabularyReview();
+}
+
+function gradeVocabularyWord(known, typed = '') {
+  const session = vocabularySession;
+  if (!session || session.result !== null) return;
+  session.result = known;
+  session.typed = typed;
+  if (known) session.correct++;
+  else {
+    session.wrong++;
+    session.missedIds.push(session.ids[session.index]);
+  }
+  if (session.mode === 'flashcard') advanceVocabularyReview();
+  else showVocabularyReview();
+}
+function submitVocabularyLevel(form) {
+  const session = vocabularySession;
+  if (session?.mode !== 'level' || session.result !== null) return;
+  const index = state.words.findIndex(entry => entry.id === session.ids[session.index]);
+  const entry = state.words[index];
+  if (!entry) return;
+  const outcome = gradeLevelReview(entry, new FormData(form).getAll('level-answer'));
+  if (!outcome) return;
+  session.levelResult = { ...outcome, previousLevel: wordLevel(entry) };
+  session.result = outcome.passed;
+  state.words[index] = outcome.word;
+  if (outcome.passed) session.correct++;
+  else {
+    session.wrong++;
+    session.missedIds.push(entry.id);
+  }
+  persist(true);
+  showVocabularyReview();
+}
+
 function download(name,content,type='application/json'){const url=URL.createObjectURL(new Blob([content],{type}));const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 function exportSrt(){const stamp=n=>{const ms=Math.round(n*1000);return [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':')+','+String(ms%1000).padStart(3,'0');};download(current.title.replace(/[^\w -]/g,'')+'.srt',current.segments.map((s,i)=>`${i+1}\n${stamp(s.start)} --> ${stamp(s.end)}\n${s.text}\n`).join('\n'),'text/plain;charset=utf-8');}
 document.addEventListener('click',async event=>{const btn=event.target.closest('button,a,label');if(!btn)return;try{
@@ -393,9 +540,50 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
   if(btn.dataset.importTab){if(activeJob)return toast('Hãy chờ hoặc hủy tác vụ đang chạy.');cleanupRecording();importMode=btn.dataset.importTab;draft=null;renderImport();return;}
   if(btn.dataset.deleteSegment!==undefined){collectDraft();draft.segments.splice(+btn.dataset.deleteSegment,1);renderEditor();return;}
   if(btn.dataset.previewSegment!==undefined){collectDraft();const s=draft.segments[+btn.dataset.previewSegment],media=$('#editor-media');if(s.end<=s.start)return toast('Kiểm tra mốc thời gian.',true);media.currentTime=s.start;await media.play();media.ontimeupdate=()=>{if(media.currentTime>=s.end){media.pause();media.ontimeupdate=null;}};return;}
-  if(btn.dataset.savePhrase){const phrase=btn.dataset.savePhrase;if(state.words.some(w=>w.word.toLowerCase()===phrase.toLowerCase()))return toast('Cụm từ này đã có trong sổ tay.');state.words.push({id:crypto.randomUUID(),word:phrase,note:btn.dataset.meaning,kind:btn.dataset.kind,context:current.segments[index].text,lessonId:current.id,due:dayKey(),stage:0});persist();btn.textContent='Đã lưu';btn.disabled=true;toast('Đã lưu cụm từ và nghĩa tiếng Việt.');return;}
-  if(btn.dataset.deleteWord){state.words=state.words.filter(w=>w.id!==btn.dataset.deleteWord);persist();wordsView();return;}
-  if(btn.dataset.wordGrade){const w=state.words.find(w=>w.id===reviewWordIds[wordReviewIndex]);const intervals=[1,3,7,14,30];if(btn.dataset.wordGrade==='again'){w.stage=0;w.due=dayKey();}else{w.stage=Math.min((w.stage||0)+1,intervals.length);const d=new Date();d.setDate(d.getDate()+intervals[w.stage-1]);w.due=dayKey(d);}persist();wordReviewIndex++;wordReview();return;}
+  if(btn.dataset.savePhrase){const phrase=btn.dataset.savePhrase;if(state.words.some(w=>wordKey(w.word)===wordKey(phrase)))return toast('Cụm từ này đã có trong sổ tay.');state.words.push({id:crypto.randomUUID(),word:phrase,note:btn.dataset.meaning,kind:btn.dataset.kind,context:current.segments[index].text,lessonId:current.id,due:dayKey(),stage:0});persist();btn.textContent='Đã lưu';btn.disabled=true;toast('Đã lưu cụm từ và nghĩa tiếng Việt.');return;}
+
+  if (btn.dataset.vocabTab) {
+    vocabularyFilters.tab = btn.dataset.vocabTab;
+    wordsView();
+    $(`.vocab-tabs [data-vocab-tab="${btn.dataset.vocabTab}"]`)?.focus();
+    return;
+  }
+  if (btn.dataset.vocabDeck) { addVocabularyFromDeck(btn.dataset.vocabDeck, btn.dataset.vocabEntry); return; }
+  if (btn.dataset.addVocabRow) {
+    const group = btn.dataset.addVocabRow;
+    const list = group === 'family' ? $('#vocab-family-rows') : $('#vocab-preposition-rows');
+    list.insertAdjacentHTML('beforeend', vocabularyDetailRow(group));
+    $('select, input', list.lastElementChild)?.focus();
+    return;
+  }
+  if (btn.hasAttribute('data-remove-vocab-row')) {
+    const row = btn.closest('[data-vocab-row]');
+    const add = $('[data-add-vocab-row]', row.closest('.vocab-detail-section'));
+    row.remove();
+    add?.focus();
+    return;
+  }
+  if (btn.dataset.editWord) {
+    const entry = state.words.find(item => item.id === btn.dataset.editWord);
+    if (entry) wordModal(entry);
+    return;
+  }
+  if (btn.dataset.deleteWord) {
+    state.words = state.words.filter(item => item.id !== btn.dataset.deleteWord);
+    persist(true);
+    wordsView();
+    $('#vocab-query')?.focus();
+    return;
+  }
+  if (btn.dataset.reviewMode) {
+    const missed = btn.hasAttribute('data-retry-missed') ? vocabularySession?.missedIds : null;
+    startVocabularyReview(btn.dataset.reviewMode, missed);
+    return;
+  }
+  if (btn.dataset.wordGrade && vocabularySession?.revealed) {
+    gradeVocabularyWord(btn.dataset.wordGrade === 'known');
+    return;
+  }
   const action=btn.dataset.action;if(!action)return;
   if(action==='menu'){
     const open = $('.shell').classList.toggle('menu-open');
@@ -419,8 +607,17 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
   else if(action==='reset-hotkeys'){$$('[data-hotkey]').forEach(el=>{el.dataset.combo=defaultShortcuts[el.dataset.hotkey];el.value=displayCombo(el.dataset.combo);});}
   else if(action==='retry-language')loadLanguage();
   else if(action==='export-srt')exportSrt();else if(action==='save-word'||action==='new-word')wordModal();
-  else if(action==='review-words'){reviewWordIds=state.words.filter(w=>!w.due||w.due<=dayKey()).map(w=>w.id);wordReviewIndex=0;if(!reviewWordIds.length)return toast('Không có từ đến hạn ôn hôm nay.');wordReview();}
-  else if(action==='flip-word'){btn.hidden=true;$('#word-back').hidden=false;}
+
+  else if (action === 'flip-word' && vocabularySession) {
+    vocabularySession.revealed = true;
+    showVocabularyReview();
+  }
+  else if (action === 'start-level-check' && vocabularySession?.mode === 'level') {
+    vocabularySession.prepared = true;
+    showVocabularyReview();
+  }
+  else if (action === 'skip-spelling') gradeVocabularyWord(false);
+  else if (action === 'next-word') advanceVocabularyReview();
   else if(action==='export-state')download('dicta-progress-'+dayKey()+'.json',JSON.stringify({app:'dicta',version:1,exportedAt:new Date().toISOString(),state},null,2));
   else if(action==='transcribe'){await runJob({action:'transcribe',media:draft.media,model:state.settings.model},result=>{draft.segments=result.segments;renderEditor();});}
   else if(action==='youtube-import'){const url=$('#youtube-url').value.trim();if(!/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(url))return toast('Nhập link YouTube hợp lệ.',true);$('#import-work').innerHTML='<div id="import-job"></div>';await runJob({action:'youtube',url,model:state.settings.model},result=>{draft={...result,topic:'Cá nhân',part:'3',level:'Advanced',source:'YouTube · Transcript Whisper local'};renderEditor();});}
@@ -434,19 +631,46 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
   else if(action==='confirm-delete'){await api('/api/lessons/'+current.id,{method:'DELETE'});delete state.progress[current.id];persist(true);library=await api('/api/library');current=null;dialog.close();go('library');}
   else if(action==='download-model'){await runJob({action:'download-model',model:state.settings.model},async()=>{status=await api('/api/status');toast('Mô hình đã sẵn sàng.');if(page==='settings')settingsView();},'#settings-job');}
 }catch(err){toast(err.message,true);}});
-document.addEventListener('input',event=>{const el=event.target;if(el.closest('.editor')||['lesson-title','lesson-topic'].includes(el.id)){collectDraft();storeDraft(draft);}if(el.id==='answer'){const a=answer();a.text=el.value;a.checkedText=null;touchDraft(a);updatePrimaryAction();$('#word-count').textContent=tokens(el.value).length+' từ đã viết';persist();}else if(el.id==='search'){query=el.value;$('#lesson-cards').innerHTML=cardsHTML(page==='home');}else if(el.id==='seek'){playbackMedia().currentTime=+el.value;}else if(el.dataset.wordNote){const w=state.words.find(w=>w.id===el.dataset.wordNote);w.note=el.value;persist();}});
+document.addEventListener('input',event=>{const el=event.target;if(el.closest('.editor')||['lesson-title','lesson-topic'].includes(el.id)){collectDraft();storeDraft(draft);}if(el.id==='answer'){const a=answer();a.text=el.value;a.checkedText=null;touchDraft(a);updatePrimaryAction();$('#word-count').textContent=tokens(el.value).length+' từ đã viết';persist();}else if(el.id==='search'){query=el.value;$('#lesson-cards').innerHTML=cardsHTML(page==='home');}else if(el.id==='seek'){playbackMedia().currentTime=+el.value;}else if(el.id==='vocab-query'){vocabularyFilters.query=el.value;refreshNotebook();}});
 document.addEventListener('change',async event=>{const el=event.target;try{
   if(el.id==='part-filter'){partFilter=el.value;$('#lesson-cards').innerHTML=cardsHTML(page==='home');}else if(el.id==='level-filter'){levelFilter=el.value;$('#lesson-cards').innerHTML=cardsHTML(page==='home');}else if(el.id==='topic-filter'){filter=el.value||'all';libraryView(page==='home');}
   else if(['speed','repeat','gap'].includes(el.id)){const wasActive=player?.active;state.settings[el.id]=+el.value;if(wasActive){stop();if(el.id==='speed')playSegment(true);}else if(el.id==='speed')playbackMedia().playbackRate=+el.value;persist();}
   else if(el.id==='daily-goal'){state.settings.goal=+el.value;persist();settingsView();}else if(el.id==='auto-next'){state.settings.autoNext=el.checked;persist();}
   else if(el.id==='model'){state.settings.model=el.value;persist();$('#model-status').textContent=status.models?.[el.value]?'Mô hình đã có trên máy.':'Chưa tải mô hình này.';}
+  else if(el.id==='vocab-type'){vocabularyFilters.type=el.value;refreshNotebook();}
   else if(el.id==='lesson-part'){collectDraft();storeDraft(draft);}
   else if(el.id==='media-file'&&el.files[0])await handleMedia(el.files[0]);
   else if(el.id==='subtitle-file'&&el.files[0]){draft.segments=parseSubtitles(await el.files[0].text());renderEditor();}
   else if(el.id==='restore-state'&&el.files[0]){const value=JSON.parse(await el.files[0].text());if(value.app!=='dicta'||!value.state?.settings||!value.state?.progress||!Array.isArray(value.state?.words)||!value.state?.days)throw new Error('File sao lưu Dicta không hợp lệ.');window.pendingRestore=value.state;modal('Thay thế tiến độ hiện tại?',`<p>Nhập bản sao lưu sẽ thay thế tiến độ, từ vựng và cài đặt hiện có. Media và thư viện bài nghe được giữ.</p><div class="modal-footer"><button class="btn secondary" data-action="close-modal">Hủy</button><button class="btn primary" id="confirm-restore">Nhập bản sao lưu</button></div>`);$('#confirm-restore').onclick=()=>{state={...defaults,...window.pendingRestore,settings:{...defaults.settings,...window.pendingRestore.settings,shortcuts:{...defaultShortcuts,...window.pendingRestore.settings?.shortcuts}}};delete window.pendingRestore;persist();dialog.close();settingsView();toast('Đã nhập tiến độ.');};}
 }catch(err){toast(err.message,true);}});
-document.addEventListener('submit',event=>{if(event.target.id==='word-form'){event.preventDefault();const word=$('#new-word').value.trim();if(!word)return;if(state.words.some(w=>w.word.toLowerCase()===word.toLowerCase()))return toast('Từ này đã có trong sổ tay.');state.words.push({id:crypto.randomUUID(),word,note:$('#new-note').value,context:page==='practice'?current.segments[index].text:'',lessonId:page==='practice'?current.id:null,due:dayKey(),stage:0});persist();dialog.close();toast('Đã lưu vào sổ tay.');if(page==='words')wordsView();}});
-dialog.addEventListener('cancel',event=>{event.preventDefault();closeModal();});dialog.addEventListener('close',()=>{$$('audio,video',dialog).forEach(m=>m.pause());cleanupRecording();});
+
+document.addEventListener('submit', event => {
+  if (event.target.id === 'word-form') {
+    event.preventDefault();
+    saveVocabularyEntry(event.target);
+  } else if (event.target.id === 'vocab-level-form') {
+    event.preventDefault();
+    submitVocabularyLevel(event.target);
+  } else if (event.target.id === 'vocab-spelling') {
+    event.preventDefault();
+    const session = vocabularySession;
+    if (!session || session.result !== null) return;
+    const entry = state.words.find(word => word.id === session.ids[session.index]);
+    const typed = $('#vocab-answer').value.trim();
+    if (entry && typed) gradeVocabularyWord(spellingMatches(entry.word, typed), typed);
+  }
+});
+dialog.addEventListener('cancel',event=>{event.preventDefault();closeModal();});dialog.addEventListener('close', () => {
+  $$('audio,video', dialog).forEach(media => media.pause());
+  cleanupRecording();
+  if (vocabularySession) {
+    vocabularySession = null;
+    if (page === 'words') {
+      wordsView();
+      $('#vocab-query')?.focus();
+    }
+  }
+});
 document.addEventListener('keydown',event=>{
   if (event.key === 'Escape' && !dialog.open && $('.shell')?.classList.contains('menu-open')) {
     event.preventDefault();
