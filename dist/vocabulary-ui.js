@@ -1,5 +1,5 @@
 import { dayKey, escapeHTML as e } from './core.js';
-import { familyParts, levelPrompts, matchingWords, normalizeFamilyPart, prepositionPhrase, reviewQueue, toeicDecks, wordDetails, wordKey, wordLevel, wordType, wordTypes } from './vocabulary.js';
+import { familyParts, levelPrompts, matchingWords, normalizeFamilyPart, prepositionPhrase, reviewQueue, toeicDecks, vocabularyIdentity, wordDetails, wordLevel, wordType, wordTypes } from './vocabulary.js';
 
 const typeOptions = selected => Object.entries(wordTypes).map(([value, label]) =>
   `<option value="${value}"${selected === value ? ' selected' : ''}>${label}</option>`).join('');
@@ -9,7 +9,7 @@ function reviewButton(mode, count, title, icon) {
     data-review-mode="${mode}"${count ? '' : ' disabled'}>${icon(mode === 'level' ? 'target' : mode === 'flashcard' ? 'book' : 'edit')}${title} <span>${count}</span></button>`;
 }
 
-export function vocabularyPage(words, { tab, query, type, openDeck }, icon) {
+export function vocabularyPage(words, { tab, query, type, openDeck, limit }, icon) {
   const due = reviewQueue(words, 'level').length;
   const flashcards = reviewQueue(words, 'flashcard').length;
   const ready = words.filter(entry => levelPrompts(entry).length).length;
@@ -50,23 +50,23 @@ export function vocabularyPage(words, { tab, query, type, openDeck }, icon) {
             ${typeOptions(type)}
           </select>
         </div>
-        <div class="vocab-grid" id="vocab-notebook">${notebookEntries(words, query, type, icon)}</div>`}
+        <div class="vocab-grid" id="vocab-notebook">${notebookEntries(words, query, type, icon, limit)}</div>`}
     </section>`;
 }
 
-export function notebookEntries(words, query, type, icon) {
+export function notebookEntries(words, query, type, icon, limit = 80) {
   const entries = matchingWords(words, query, type);
   if (!entries.length) return words.length
     ? '<div class="empty vocab-empty"><h2>Chưa tìm thấy từ</h2><p>Thử từ khóa hoặc loại từ khác.</p></div>'
     : `<div class="empty vocab-empty">${icon('book')}<h2>Sổ tay chưa có từ</h2><p>Thêm từ của bạn hoặc chọn một bộ từ TOEIC để bắt đầu.</p><button class="btn primary" data-vocab-tab="decks">Xem bộ từ TOEIC</button></div>`;
 
   const today = dayKey();
-  return entries.map(entry => {
+  return entries.slice(0, limit).map(entry => {
     const due = !entry.due || entry.due <= today;
     const ready = levelPrompts(entry).length > 0;
     return `<article class="panel vocab-card">
       <div class="vocab-card-top">
-        <span class="vocab-kind">${wordTypes[wordType(entry)]}</span>
+        <span class="vocab-kind">${e(familyParts[entry.partOfSpeech] || entry.partOfSpeech || wordTypes[wordType(entry)])}</span>
         <span class="vocab-date${due ? ' is-due' : ''}">${due ? 'Đến hạn ôn' : 'Ôn ' + e(entry.due.slice(8,10) + '/' + entry.due.slice(5,7))}</span>
       </div>
       <div class="vocab-level-row"><h2 lang="en">${e(entry.word)}</h2><span class="vocab-level-badge">Level ${wordLevel(entry)}/5</span></div>
@@ -83,13 +83,14 @@ export function notebookEntries(words, query, type, icon) {
         </div>
       </div>
     </article>`;
-  }).join('');
+  }).join('') + (entries.length > limit
+    ? '<button class="btn secondary vocab-empty" data-action="more-vocabulary">Xem thêm từ</button>' : '');
 }
 
 function vocabularyDecks(words, openDeck, icon) {
-  const saved = new Set(words.map(entry => wordKey(entry.word)));
+  const saved = new Set(words.map(vocabularyIdentity));
   return `<div class="vocab-decks">${toeicDecks.map(deck => {
-    const count = deck.entries.filter(entry => saved.has(wordKey(entry.word))).length;
+    const count = deck.entries.filter(entry => saved.has(vocabularyIdentity(entry))).length;
     return `<details class="panel vocab-deck" id="vocab-deck-${deck.id}"${openDeck === deck.id ? ' open' : ''}>
       <summary>
         <div class="vocab-deck-icon">${icon('book')}</div>
@@ -99,7 +100,7 @@ function vocabularyDecks(words, openDeck, icon) {
       <div class="vocab-deck-body">
         <button class="btn primary" data-vocab-deck="${deck.id}"${count === deck.entries.length ? ' disabled' : ''}>${icon('plus')}Thêm cả bộ</button>
         <ul>${deck.entries.map((entry, index) => {
-          const added = saved.has(wordKey(entry.word));
+          const added = saved.has(vocabularyIdentity(entry));
           return `<li>
             <div><strong lang="en">${e(entry.word)}</strong><p>${e(entry.note)}</p><p class="vocab-example" lang="en">${e(entry.context)}</p>${levelPrompts(entry).length ? '<span class="vocab-deck-ready">Có bài luyện level</span>' : ''}</div>
             <button class="btn secondary tiny" data-vocab-deck="${deck.id}" data-vocab-entry="${index}"
@@ -154,14 +155,19 @@ export function vocabularyForm(entry, { word = '', context = '' } = {}) {
   const { family, prepositions } = wordDetails(entry ?? { word });
   return `<form id="word-form" data-word-id="${e(entry?.id)}" data-detail-word="${e(entry?.word ?? word)}">
     <div class="field"><label for="new-word">Từ hoặc cụm từ tiếng Anh</label>
-      <input id="new-word" required maxlength="150" value="${e(entry?.word ?? word)}"></div>
+      <input id="new-word" required maxlength="80" value="${e(entry?.word ?? word)}"></div>
     <div class="field"><label for="new-note">Nghĩa tiếng Việt</label>
-      <input id="new-note" maxlength="500" value="${e(entry?.note)}"></div>
-    <div class="field"><label for="new-kind">Loại từ</label><select id="new-kind">
+      <input id="new-note" maxlength="300" value="${e(entry?.note)}"></div>
+    <div class="field"><label for="new-kind">Dạng từ</label><select id="new-kind">
       <option value="">Tự chọn từ đơn hoặc cụm từ</option>${typeOptions(entry?.kind)}
     </select></div>
+    <div class="field"><label for="new-part">Từ loại</label><select id="new-part">
+      <option value="">Chưa chọn</option>
+      ${Object.entries(familyParts).map(([part, short]) =>
+        `<option value="${part}"${part === entry?.partOfSpeech ? ' selected' : ''}>${part} (${short})</option>`).join('')}
+    </select></div>
     <div class="field"><label for="new-context">Ví dụ tiếng Anh</label>
-      <textarea id="new-context" rows="2" maxlength="800">${e(entry?.context ?? context)}</textarea></div>
+      <textarea id="new-context" rows="2" maxlength="500">${e(entry?.context ?? context)}</textarea></div>
 
     <fieldset class="vocab-detail-section">
       <legend>Họ từ</legend>

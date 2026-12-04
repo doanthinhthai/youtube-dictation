@@ -244,3 +244,15 @@
   .vocab-remove-row { width: 28px; }
   .vocab-family-part { padding-inline-start: 3px; }
 }
+.toast.vocab-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  pointer-events: auto;
+}
+
+.vocab-undo button {
+  min-height: 44px;
+  background: #fff;
+}

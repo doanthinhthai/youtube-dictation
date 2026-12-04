@@ -61,12 +61,41 @@ async function readPrivateLessons(owner) {
     return own;
 }
 
+function usableStorage(key) {
+  try { return window[key]; }
+  catch {
+    const blocked = () => { throw new Error('Trình duyệt đang chặn bộ nhớ cục bộ.'); };
+    return { length: 0, key: () => null, getItem: () => null, setItem: blocked, removeItem: blocked };
+  }
+}
+
 const account = createOnlineSession({
-  accountStorage: localStorage, tabStorage: sessionStorage,
+  accountStorage: usableStorage('localStorage'), tabStorage: usableStorage('sessionStorage'),
   getAccountId: () => session?.user.id ?? null,
   readSamples: () => samples, readPrivateLessons,
-  readRemoteState: async owner => requireData(await client.from('dicta_online_state').select('value')
-    .eq('user_id', owner).abortSignal(AbortSignal.timeout(7000)).maybeSingle())?.value || {},
+  readRemoteState: async owner => {
+    const result = await client.rpc('dicta_vocab_state').abortSignal(AbortSignal.timeout(9000));
+    if (result.error?.code !== 'PGRST202') return requireData(result);
+    return requireData(await client.from('dicta_online_state').select('value')
+      .eq('user_id', owner).abortSignal(AbortSignal.timeout(7000)).maybeSingle())?.value || {};
+  },
+  readVocabulary: async owner => {
+    const cards = [];
+    let after = null;
+    while (owner === session?.user.id) {
+      const rows = requireData(await client.rpc('dicta_vocab_page', { p_after: after })
+        .abortSignal(AbortSignal.timeout(9000)));
+      cards.push(...rows);
+      if (rows.length < 500) return cards;
+      after = rows.at(-1).id;
+    }
+    throw new Error('Phiên đăng nhập vừa thay đổi.');
+  },
+  sendVocabulary: async (changes, owner) => {
+    if (owner !== session?.user.id) return [];
+    return requireData(await client.rpc('dicta_vocab_apply', { p_ops: changes })
+      .abortSignal(AbortSignal.timeout(10000)));
+  },
   sendChanges: async (changes, owner) => {
     if (owner !== session?.user.id) return [];
     const accessToken = session.access_token;
@@ -83,12 +112,24 @@ const account = createOnlineSession({
 let storageStatus = 'ready';
 let readsDegraded = false;
 let retryTimer;
+const statusCopy = {
+  saving: 'Đang lưu…', synced: 'Đã đồng bộ', pending: 'Đã lưu trên máy, chờ đồng bộ',
+  failed: 'Lưu thất bại. Hãy kiểm tra dữ liệu hoặc dung lượng trình duyệt.', local: 'Đã lưu trong tab này',
+};
 function bannerHTML() {
   const sync = storageStatus === 'degraded'
-    ? '<p class="notice" role="status">Đồng bộ đang gián đoạn. Tiến độ mới được giữ trên thiết bị. <button class="text-btn" data-action="retry-online">Thử lại</button></p>' : '';
-  const guest = account.shouldOfferGuestImport()
-    ? '<div class="notice"><p>Bạn muốn nhập tiến độ đã luyện trong tab này vào tài khoản?</p><button class="btn secondary" data-action="import-guest">Nhập tiến độ</button> <button class="text-btn" data-action="decline-guest">Bỏ qua</button></div>' : '';
-  return sync + guest;
+    ? '<p class="notice" role="status">Đồng bộ đang gián đoạn. <button class="text-btn" data-action="retry-online">Thử lại</button></p>' : '';
+  const save = statusCopy[account.saveStatus()];
+  const message = account.vocabularyNotice();
+  const recovery = account.rejectedVocabulary().length
+    ? ' <button class="text-btn" data-action="export-vocab-drafts">Tải bản nháp</button> <button class="text-btn" data-action="retry-online">Tải dữ liệu mới nhất</button>' : '';
+  const status = save || message || recovery
+    ? '<div class="notice" role="status">' + escapeHTML([save, message].filter(Boolean).join(' ')) + recovery + '</div>' : '';
+  const guest = session && account.shouldOfferGuestImport()
+    ? '<div class="notice"><p>Bạn muốn nhập từ vựng và tiến độ nghe trong tab này vào tài khoản?</p><button class="btn secondary" data-action="import-guest">Nhập dữ liệu</button> <button class="text-btn" data-action="decline-guest">Bỏ qua</button></div>'
+    : !session && account.hasGuestProgress()
+      ? '<div class="notice"><p>Đăng nhập để giữ từ vựng và tiến độ nghe trong tài khoản của bạn.</p><button class="btn secondary" data-action="online-account">Đăng nhập</button></div>' : '';
+  return sync + status + guest;
 }
 
 function renderStatus() {
@@ -99,7 +140,9 @@ function renderStatus() {
 async function flush() {
   clearTimeout(retryTimer);
   if (!session || !account.hasPending()) return;
-  if (await account.flushProgress()) {
+  const saving = account.flushProgress();
+  renderStatus();
+  if (await saving) {
     storageStatus = readsDegraded ? 'degraded' : 'ready';
     renderStatus();
   } else {
@@ -113,6 +156,17 @@ function recordState(state, delay = 1500) {
   if (!account.recordState(state) || !session || !account.hasPending()) return;
   clearTimeout(retryTimer);
   retryTimer = setTimeout(flush, delay);
+}
+
+function recordVocabulary(state) {
+  try {
+    const words = account.recordVocabulary(state);
+    if (session && account.hasPending()) {
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(flush, 200);
+    }
+    return words;
+  } finally { renderStatus(); }
 }
 
 async function privateRequest(route, method, body, mime = 'application/json', signal) {
@@ -192,6 +246,7 @@ async function prepareMedia(lesson) {
 
 globalThis.dictaOnline = {
   api, accountPanel, showAccount: () => auth.show(), prepareMedia, recordState, bannerHTML,
+  recordVocabulary, vocabularyStatus: account.vocabularyStatus, rejectedVocabulary: account.rejectedVocabulary,
   isWholeLesson,
   scoreWhole: scoreWholeInBackground,
   mountYouTube,

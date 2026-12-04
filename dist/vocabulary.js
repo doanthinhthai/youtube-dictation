@@ -143,6 +143,10 @@ export function wordType(entry) {
   return wordKey(entry.word).includes(' ') ? 'phrase' : 'word';
 }
 
+export function vocabularyIdentity(entry) {
+  return JSON.stringify([wordKey(entry.word), wordKey(entry.partOfSpeech || wordType(entry)), wordKey(entry.note)]);
+}
+
 export const toeicDecks = [
   { id: 'office', topic: 'Văn phòng', entries: [
     ['meet a deadline', 'Hoàn thành đúng hạn', 'We may need another designer to meet the deadline.', 'collocation'],
@@ -187,9 +191,10 @@ export const toeicDecks = [
   entries: deck.entries.map(([word, note, context, kind]) => ({ word, note, context, kind, topic: deck.topic, source: 'toeic', ...toeicDetails.get(word) })),
 }));
 
-export function newDeckWords(deck, savedWords) {
-  const saved = new Set(savedWords.map(entry => wordKey(entry.word)));
-  return deck.entries.filter(entry => !saved.has(wordKey(entry.word)));
+export function newDeckWords(deck, savedWords, { bySense = false } = {}) {
+  const identity = bySense ? vocabularyIdentity : entry => wordKey(entry.word);
+  const saved = new Set(savedWords.filter(entry => !entry.deletedAt).map(identity));
+  return deck.entries.filter(entry => !saved.has(identity(entry)));
 }
 
 const searchable = value => String(value ?? '').normalize('NFD').toLowerCase().replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();
