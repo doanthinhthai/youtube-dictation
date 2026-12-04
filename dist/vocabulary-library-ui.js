@@ -1,5 +1,6 @@
 import { dayKey, tokens } from './core.js';
 import { familyParts, normalizeFamilyPart, parseWordDetails, prepositionPhrase, wordDetails, wordKey, wordLevel, wordType, wordTypes } from './vocabulary.js';
+import { cardDeckIds, cardDetailEditorData, libraryCardEditFields } from './vocabulary-card-edit.js';
 
 const batchSize = 100;
 const accepted = new Set(['saved', 'applied', 'existing', 'noop', 'queued']);
@@ -152,7 +153,10 @@ function familyRow(entry, remove) {
   const row = element('div', { class: 'vlib-family-row' },
     field('Từ loại', part), field('Từ', word), field('Nghĩa', note),
     button('Xóa dòng', () => remove(row), '', { 'aria-label': 'Xóa dòng họ từ' }));
-  return { row, focus: part, read: () => ({ part: part.value, word: word.value, note: note.value }) };
+  return { row, focus: part, read: () => {
+    if (entry.word && word.value === entry.word && note.value === entry.note && part.value === partValue) return entry;
+    return parseWordDetails([{ part: part.value, word: word.value, note: note.value }], []).family[0];
+  } };
 }
 
 function prepositionRow(entry, remove, headword) {
@@ -200,14 +204,17 @@ function prepositionRow(entry, remove, headword) {
     updateChoices(false);
   });
   updateChoices(false);
+  const values = () => ({ phrase: phrase.value.trim(), meaning: meaning.value.trim(), prompt: prompt.value.trim(), answer: answer.value.trim() });
+  const initial = values();
   function read() {
-    const details = { phrase: phrase.value.trim(), meaning: meaning.value.trim(), prompt: prompt.value.trim(), answer: answer.value.trim() };
+    const details = values();
+    if (entry.prompt && Object.keys(initial).every(key => initial[key] === details[key])) return entry;
     if (Object.values(details).every(value => !value)) return null;
     if (!details.prompt.includes('___') || !tokens(details.answer).length) {
       throw new Error('Mỗi mẫu giới từ cần có chỗ trống ___ trong câu hỏi và đáp án để chấm.');
     }
-    if (!entry.phrase && !entry.meaning && !details.meaning && details.phrase === originalPhrase) {
-      return { prompt: details.prompt, answer: details.answer };
+    if (entry.prompt && !entry.phrase && !entry.meaning && !details.meaning && details.phrase === initial.phrase) {
+      return { ...entry, prompt: details.prompt, answer: details.answer };
     }
     if (!details.phrase || !details.meaning) throw new Error('Điền cả cụm giới từ và nghĩa ở mỗi dòng đã dùng.');
     return details;
@@ -215,28 +222,49 @@ function prepositionRow(entry, remove, headword) {
   return { row, focus: phrase, read };
 }
 
-function detailRows(title, entries, addLabel, makeRow) {
+function detailRows(title, { rows: entries, suggestions = [] }, addLabel, makeRow, describeSuggestion) {
   const list = element('div', { class: 'vlib-detail-list' });
   const rows = new Map();
   const add = button(addLabel, () => append({}, true));
   const group = element('fieldset', { class: 'vlib-detail-group' }, element('legend', {}, title), list, add);
+  let touched = false;
+  let useSuggestions;
+  const touch = () => { touched = true; };
+  list.addEventListener('input', touch);
+  list.addEventListener('change', touch);
+  function updateButtons() {
+    add.disabled = rows.size >= 8;
+    if (useSuggestions) useSuggestions.disabled = rows.size + suggestions.length > 8;
+  }
   function append(entry, focus = false) {
     const details = makeRow(entry, row => {
+      touch();
       const order = [...rows.keys()];
       const index = order.indexOf(row);
       rows.delete(row);
       row.remove();
-      add.disabled = false;
+      updateButtons();
       const next = rows.get(order[index + 1]) ?? rows.get(order[index - 1]);
       (next?.focus ?? add).focus();
     });
     rows.set(details.row, details);
     list.append(details.row);
-    add.disabled = rows.size >= 8;
+    updateButtons();
     if (focus) details.focus.focus();
   }
   entries.forEach(entry => append(entry));
-  return { group, read: () => [...rows.values()].map(row => row.read()) };
+  if (suggestions.length) {
+    useSuggestions = button('Dùng gợi ý', () => {
+      touch();
+      suggestions.forEach((entry, index) => append(entry, index === 0));
+      preview.hidden = true;
+    });
+    const preview = element('div', { class: 'vlib-detail-suggestions' }, element('p', {}, 'Gợi ý từ bộ mẫu'),
+      element('ul', {}, ...suggestions.map(describeSuggestion)), useSuggestions);
+    group.append(preview);
+    updateButtons();
+  }
+  return { group, get touched() { return touched; }, read: () => [...rows.values()].map(row => row.read()).filter(Boolean) };
 }
 
 export async function openLibraryCardEditor(host, {
@@ -267,7 +295,7 @@ export async function openLibraryCardEditor(host, {
   const note = textarea(entry.note, 300, 2);
   const example = textarea(entry.context, 500, 2);
   example.lang = 'en';
-  const initialDecks = entry.deckIds ?? (entry.deckId ? [entry.deckId] : []);
+  const initialDecks = cardDeckIds(entry);
   const deckInputs = new Map();
   const pickDecks = element('fieldset', { class: 'vlib-detail-group' }, element('legend', {}, 'Bộ từ'),
     element('p', { class: 'vlib-status' }, 'Để trống để lưu vào Chưa phân loại.'));
@@ -278,10 +306,17 @@ export async function openLibraryCardEditor(host, {
     deckList.append(option.label);
   }
   pickDecks.append(deckList);
-  const details = wordDetails(entry);
-  const families = detailRows('Họ từ', details.family, '+ Thêm dòng họ từ', familyRow);
+  const details = cardDetailEditorData(entry);
+  if (!card) {
+    const defaultsWithDetails = wordDetails(entry);
+    details.family = { rows: defaultsWithDetails.family };
+    details.prepositions = { rows: defaultsWithDetails.prepositions };
+  }
+  const families = detailRows('Họ từ', details.family, '+ Thêm dòng họ từ', familyRow,
+    item => element('li', {}, element('strong', { lang: 'en' }, item.word), ` (${item.part}) · ${item.note}`));
   const patterns = detailRows('Giới từ', details.prepositions, '+ Thêm dòng giới từ',
-    (row, remove) => prepositionRow(row, remove, () => word.value));
+    (row, remove) => prepositionRow(row, remove, () => word.value),
+    item => element('li', {}, element('strong', { lang: 'en' }, prepositionPhrase(item)), ` · ${item.meaning}`));
   const saveAnyway = check('Lưu với nghĩa hoặc từ loại khác', false);
   saveAnyway.label.hidden = true;
   controls.append(field('Từ hoặc cụm từ', word), element('div', { class: 'vlib-form-pair' }, field('Từ loại', part), field('Loại thẻ', kind)),
@@ -289,6 +324,12 @@ export async function openLibraryCardEditor(host, {
   status.textContent = '';
   pending(false);
   word.focus();
+
+  const readBasicFields = () => ({
+    word: word.value.trim(), note: note.value.trim(), context: example.value.trim(),
+    kind: kind.value, partOfSpeech: part.value,
+  });
+  const baseline = { ...entry, ...readBasicFields() };
 
   let lastRequest;
   let acknowledged = '';
@@ -328,21 +369,31 @@ export async function openLibraryCardEditor(host, {
       }));
     }
     try {
-      const value = {
-        word: word.value.trim(), note: note.value.trim(), context: example.value.trim(),
-        kind: kind.value, partOfSpeech: part.value,
-        family: parseWordDetails(families.read(), []).family,
-        prepositions: patterns.read().filter(Boolean),
-      };
-      if (!wordKey(value.word)) throw new Error('Nhập từ hoặc cụm từ.');
-      for (const key of ['source', 'lessonId', 'topic']) if (Object.hasOwn(entry, key)) value[key] = entry[key];
-      if (!card) value.due = entry.due ?? dayKey();
+      const draft = readBasicFields();
+      if (!wordKey(draft.word)) throw new Error('Nhập từ hoặc cụm từ.');
+      if (!card || families.touched) draft.family = families.read();
+      if (!card || patterns.touched) draft.prepositions = patterns.read();
       const deckIds = [...deckInputs].filter(([, control]) => control.checked).map(([id]) => id);
-      const identity = JSON.stringify([value.word, value.partOfSpeech, value.kind, value.note]);
-      const request = JSON.stringify([value, deckIds]);
+      let edit;
+      if (card) {
+        deckIds.push(...initialDecks.filter(id => !deckInputs.has(id)));
+        edit = libraryCardEditFields(card, baseline, draft, deckIds);
+        if (!edit) {
+          modal.close();
+          return;
+        }
+      } else {
+        for (const key of ['source', 'lessonId', 'topic']) if (Object.hasOwn(entry, key)) draft[key] = entry[key];
+        draft.due = entry.due ?? dayKey();
+        edit = { deckIds, value: draft };
+      }
+      const { word: headword, partOfSpeech, kind: wordKind, note: meaning } = card ? { ...card, ...edit.value } : draft;
+      const duplicateDraft = { word: headword, partOfSpeech, kind: wordKind, note: meaning, id: card?.id };
+      const identity = JSON.stringify([headword, partOfSpeech, wordKind, meaning]);
+      const request = JSON.stringify(edit);
       if (request !== lastRequest?.key) {
         status.textContent = 'Đang kiểm tra thẻ trùng…';
-        const [duplicate] = await findDuplicates([{ ...value, id: card?.id }]);
+        const [duplicate] = await findDuplicates([duplicateDraft]);
         if (duplicate?.duplicateId && duplicate.duplicateId !== card?.id) {
           showDuplicate(duplicate.duplicateId);
           return;
@@ -355,15 +406,14 @@ export async function openLibraryCardEditor(host, {
           saveAnyway.label.hidden = false;
           return;
         }
-        lastRequest = { key: request, op: operation(card ? 'content' : 'create', {
-          cardId: card?.id ?? crypto.randomUUID(), version: card?.contentVersion, deckIds, value,
-        }) };
+        lastRequest = { key: request, op: operation(card ? 'content-patch' : 'create',
+          card ? edit : { ...edit, cardId: crypto.randomUUID() }) };
       }
       status.textContent = 'Đang lưu thẻ…';
       const [saved] = await commit([lastRequest.op]);
       if (!accepted.has(receiptStatus(saved))) {
         if (receiptStatus(saved) === 'duplicate') {
-          const [duplicate] = await findDuplicates([{ ...value, id: card?.id }]);
+          const [duplicate] = await findDuplicates([duplicateDraft]);
           if (duplicate?.duplicateId && duplicate.duplicateId !== card?.id) {
             showDuplicate(duplicate.duplicateId);
             return;
@@ -387,7 +437,6 @@ export async function openLibraryCardEditor(host, {
   return modal;
 }
 
-const reviewModes = [['level', 'Luyện theo level'], ['flashcard', 'Lật thẻ'], ['spelling', 'Gõ từ tiếng Anh']];
 const allLevels = [['all', 'Tất cả level'], ...Array.from({ length: 5 }, (_, index) => [index + 1, `Level ${index + 1}`])];
 const dueFilters = [['all', 'Mọi trạng thái ôn'], ['due', 'Đến hạn'], ['future', 'Chưa đến hạn']];
 const missingFilters = [['all', 'Mọi tình trạng dữ liệu'], ['any', 'Thiếu dữ liệu'], ['meaning', 'Thiếu nghĩa'], ['family', 'Thiếu họ từ'], ['prepositions', 'Thiếu giới từ']];
@@ -443,7 +492,6 @@ export function mountVocabularyLibrary(host, {
   const deckPicker = select([['', 'Tất cả thẻ']]);
   const deckHeading = element('h2', { tabindex: '-1' }, 'Tất cả thẻ');
   const deckActions = element('div', { class: 'vlib-actions vlib-deck-actions' });
-  const reviewActions = element('div', { class: 'vlib-actions', role: 'group', 'aria-label': 'Cách ôn thẻ' });
   const query = input('', 300, { type: 'search', placeholder: 'Tìm theo từ hoặc nghĩa…', 'aria-label': 'Tìm theo từ hoặc nghĩa', autocomplete: 'off' });
   const levelFilter = select(allLevels, 'all');
   const dueFilter = select(dueFilters, 'all');
@@ -478,8 +526,11 @@ export function mountVocabularyLibrary(host, {
   const toastTimers = new Set();
 
   const deckActionsPanel = element('details', { class: 'vlib-deck-panel', open: true }, element('summary', {}, 'Danh sách bộ'), deckList);
+  const allDue = element('span', { class: 'vr-due-badge' }, '0');
+  const reviewAll = button('Ôn tập', () => external(openReview, { deckId: null }), 'vlib-primary');
+  reviewAll.append(allDue);
   const toolbar = element('div', { class: 'vlib-actions vlib-toolbar' },
-    button('Thêm thẻ', () => editCard(), 'vlib-primary'),
+    reviewAll, button('Thêm thẻ', () => editCard()),
     button('Tạo bộ', () => editDeck()),
     button('Nhập thẻ', () => external(openImport, { deckId: activeDeckId }, true)),
     button('Bộ mẫu', () => external(openTemplates, { deckId: activeDeckId }, true)),
@@ -487,7 +538,7 @@ export function mountVocabularyLibrary(host, {
   root.append(element('header', { class: 'vlib-header' }, element('div', {}, title, totals), toolbar), offline, notice, retry, progress,
     element('div', { class: 'vlib-layout' }, deckActionsPanel,
       element('section', { class: 'vlib-list-panel', 'aria-label': 'Danh sách thẻ' },
-        element('div', { class: 'vlib-list-title' }, deckHeading, deckActions), reviewActions,
+        element('div', { class: 'vlib-list-title' }, deckHeading, deckActions),
         element('div', { class: 'vlib-filters' }, query,
           field('Bộ từ', deckPicker), field('Level', levelFilter), field('Ngày ôn', dueFilter), field('Dữ liệu', missingFilter)),
         result, selectionTools, cards, pager)), toasts);
@@ -551,15 +602,16 @@ export function mountVocabularyLibrary(host, {
 
   function renderContext() {
     totals.textContent = `${context.cardCount} thẻ · ${context.dueCount} đến hạn hôm nay`;
+    allDue.textContent = String(context.dueCount);
+    reviewAll.setAttribute('aria-label', `Ôn tập tất cả thẻ · ${context.dueCount} thẻ đến hạn`);
     setOptions(deckPicker, [['', 'Tất cả thẻ'], ...context.decks.map(deck => [deck.id, deck.name])], activeDeckId ?? '');
     deckList.replaceChildren(deckTile({ id: null, name: 'Tất cả thẻ', cardCount: context.cardCount, dueCount: context.dueCount }),
       ...context.decks.map(deckTile));
     const deck = getDeck(activeDeckId);
     deckHeading.textContent = deck?.name ?? 'Tất cả thẻ';
-    reviewActions.replaceChildren(...reviewModes.map(([mode, label], index) => button(label,
-      () => external(openReview, { deckId: activeDeckId, mode }), index === 0 ? 'vlib-primary' : '',
-      { disabled: !((deck ?? context).dueCount) })));
     deckActions.replaceChildren();
+    if (deck) deckActions.append(button('Ôn tập', () => external(openReview, { deckId: deck.id }), 'vlib-primary',
+      { 'aria-label': `Ôn tập bộ ${deck.name}` }));
     if (deck && !isSystem(deck)) {
       const order = context.decks.filter(item => !isSystem(item));
       const index = order.findIndex(item => item.id === deck.id);

@@ -66,8 +66,9 @@ export function applyVocabulary(words, operations) {
       refused.add(op.id);
       continue;
     }
-    const next = { ...word, ...(['content','schedule'].includes(op.kind) ? op.value : {}), [versionKey]: op.version + 1 };
-    if (op.kind === 'content' && Array.isArray(op.deckIds)) next.deckIds = op.deckIds;
+    const contentEdit = op.kind === 'content' || op.kind === 'content-patch';
+    const next = { ...word, ...(contentEdit || op.kind === 'schedule' ? op.value : {}), [versionKey]: op.version + 1 };
+    if (contentEdit && Array.isArray(op.deckIds)) next.deckIds = op.deckIds;
     if (op.kind === 'delete') next.deletedAt = op.value ?? new Date(op.at ?? Date.now()).toISOString();
     if (op.kind === 'restore') delete next.deletedAt;
     byId.set(op.cardId, next);

@@ -1,19 +1,13 @@
 import { dayKey, escapeHTML as e } from './core.js';
-import { familyParts, levelPrompts, matchingWords, normalizeFamilyPart, prepositionPhrase, reviewQueue, toeicDecks, vocabularyIdentity, wordDetails, wordLevel, wordType, wordTypes } from './vocabulary.js';
+import { familyParts, levelPrompts, matchingWords, normalizeFamilyPart, prepositionPhrase, toeicDecks, vocabularyIdentity, wordDetails, wordLevel, wordType, wordTypes } from './vocabulary.js';
+import { cardDetailEditorData } from './vocabulary-card-edit.js';
 
 const typeOptions = selected => Object.entries(wordTypes).map(([value, label]) =>
   `<option value="${value}"${selected === value ? ' selected' : ''}>${label}</option>`).join('');
 
-function reviewButton(mode, count, title, icon) {
-  return `<button type="button" class="btn ${mode === 'level' ? 'primary' : 'secondary'}"
-    data-review-mode="${mode}"${count ? '' : ' disabled'}>${icon(mode === 'level' ? 'target' : mode === 'flashcard' ? 'book' : 'edit')}${title} <span>${count}</span></button>`;
-}
-
 export function vocabularyPage(words, { tab, query, type, openDeck, limit }, icon) {
-  const due = reviewQueue(words, 'level').length;
-  const flashcards = reviewQueue(words, 'flashcard').length;
-  const ready = words.filter(entry => levelPrompts(entry).length).length;
-  const spelling = reviewQueue(words, 'spelling').length;
+  const today = dayKey();
+  const due = words.filter(word => !word.due || word.due <= today).length;
   const reviewed = words.filter(word => word.lastReviewed || word.stage > 0).length;
   return `
     <section class="vocab-hero">
@@ -21,16 +15,13 @@ export function vocabularyPage(words, { tab, query, type, openDeck, limit }, ico
         <h1>Học từ vựng</h1>
         <p>Ôn từ trong bài nghe và nhớ cách dùng qua ví dụ.</p>
         <div class="vocab-study-actions">
-          ${reviewButton('level', due, 'Luyện theo level', icon)}
-          ${reviewButton('flashcard', flashcards, 'Lật thẻ', icon)}
-          ${reviewButton('spelling', spelling, 'Gõ từ tiếng Anh', icon)}
+          <button type="button" class="btn primary" data-action="vocabulary-review" aria-label="Ôn tập · ${due} thẻ đến hạn">
+            ${icon('target')}Ôn tập <span class="vr-due-badge">${due}</span></button>
         </div>
-        <p class="vocab-study-hint">Làm đúng từ chính, họ từ và giới từ để lên level.</p>
-        ${words.length > ready ? '<p class="vocab-study-hint">Từ thiếu nghĩa, họ từ hoặc giới từ vẫn có thể ôn nhanh. Bổ sung dữ liệu trong Sổ tay để luyện theo level.</p>' : ''}
       </div>
       <div class="vocab-metrics" aria-label="Thống kê từ vựng">
         <div><strong>${words.length}</strong><span>Đã lưu</span></div>
-        <div><strong>${due}</strong><span>Đến hạn lên level</span></div>
+        <div><strong>${due}</strong><span>Đến hạn ôn</span></div>
         <div><strong>${reviewed}</strong><span>Đã ôn</span></div>
       </div>
     </section>
@@ -63,7 +54,7 @@ export function notebookEntries(words, query, type, icon, limit = 80) {
   const today = dayKey();
   return entries.slice(0, limit).map(entry => {
     const due = !entry.due || entry.due <= today;
-    const ready = levelPrompts(entry).length > 0;
+    const { family, prepositions } = wordDetails(entry);
     return `<article class="panel vocab-card">
       <div class="vocab-card-top">
         <span class="vocab-kind">${e(familyParts[entry.partOfSpeech] || entry.partOfSpeech || wordTypes[wordType(entry)])}</span>
@@ -72,8 +63,7 @@ export function notebookEntries(words, query, type, icon, limit = 80) {
       <div class="vocab-level-row"><h2 lang="en">${e(entry.word)}</h2><span class="vocab-level-badge">Level ${wordLevel(entry)}/5</span></div>
       <p class="vocab-meaning">${e(String(entry.note ?? '').trim() || 'Chưa có nghĩa tiếng Việt')}</p>
       ${entry.context ? `<p class="vocab-example" lang="en">${e(entry.context)}</p>` : ''}
-      ${ready ? `<details class="vocab-reference"><summary>Họ từ và giới từ</summary>${wordReference(entry)}</details>`
-        : '<p class="vocab-incomplete">Cần bổ sung dữ liệu để luyện theo level.</p>'}
+      ${family.length || prepositions.length ? `<details class="vocab-reference"><summary>Họ từ và giới từ</summary>${wordReference(entry)}</details>` : ''}
       <div class="vocab-card-footer">
         ${entry.lessonId ? `<button class="text-btn" data-lesson="${e(entry.lessonId)}">Bài nghe gốc</button>`
           : entry.topic ? `<span>${e(entry.topic)}</span>` : ''}
@@ -98,6 +88,7 @@ function vocabularyDecks(words, openDeck, icon) {
         <span class="vocab-chevron" aria-hidden="true"></span>
       </summary>
       <div class="vocab-deck-body">
+        ${count ? `<button type="button" class="btn secondary" data-action="vocabulary-review" data-review-topic="${e(deck.topic)}">Ôn tập</button>` : ''}
         <button class="btn primary" data-vocab-deck="${deck.id}"${count === deck.entries.length ? ' disabled' : ''}>${icon('plus')}Thêm cả bộ</button>
         <ul>${deck.entries.map((entry, index) => {
           const added = saved.has(vocabularyIdentity(entry));
@@ -151,8 +142,26 @@ function familyFormRows(family) {
   return fixedRows.join('') + remaining.map(entry => vocabularyDetailRow('family', entry)).join('');
 }
 
+function suggestionFields(group, rows, preview, template) {
+  if (!rows.length) return '';
+  return `<details class="vlib-suggestions" data-vocab-suggestion-group="${group}">
+    <summary>Gợi ý từ bộ mẫu</summary>
+    <ul>${rows.map(row => `<li>${e(preview(row))}</li>`).join('')}</ul>
+    <button type="button" class="btn secondary" data-vocab-use-suggestions="${group}">Dùng gợi ý</button>
+    <template>${template}</template>
+  </details>`;
+}
+
+function prepositionFormRows(entries) {
+  return entries.length ? entries.map((item, sourceIndex) => vocabularyDetailRow('preposition', item, { sourceIndex })).join('')
+    : vocabularyDetailRow('preposition');
+}
+
 export function vocabularyForm(entry, { word = '', context = '' } = {}) {
-  const { family, prepositions } = wordDetails(entry ?? { word });
+  const stored = entry ? cardDetailEditorData(entry) : null;
+  const { family, prepositions } = stored ? { family: stored.family.rows, prepositions: stored.prepositions.rows }
+    : wordDetails({ word });
+  const familySuggestions = stored?.family.suggestions ?? [], prepositionSuggestions = stored?.prepositions.suggestions ?? [];
   return `<form id="word-form" data-word-id="${e(entry?.id)}" data-detail-word="${e(entry?.word ?? word)}">
     <div class="field"><label for="new-word">Từ hoặc cụm từ tiếng Anh</label>
       <input id="new-word" required maxlength="80" value="${e(entry?.word ?? word)}"></div>
@@ -173,14 +182,15 @@ export function vocabularyForm(entry, { word = '', context = '' } = {}) {
       <legend>Họ từ</legend>
       <div class="vocab-detail-head vocab-family-row" aria-hidden="true"><span>Từ loại</span><span>Từ</span><span>Nghĩa</span><span></span></div>
       <div id="vocab-family-rows" class="vocab-detail-list">${familyFormRows(family)}</div>
+      ${suggestionFields('family', familySuggestions, item => `${item.word} · ${item.note}`, familyFormRows(familySuggestions))}
       <button type="button" class="btn secondary vocab-add-row" data-add-vocab-row="family">+ Thêm dòng họ từ</button>
     </fieldset>
     <fieldset class="vocab-detail-section">
       <legend>Cụm từ đi với giới từ</legend>
       <div class="vocab-detail-head vocab-preposition-row" aria-hidden="true"><span>Cụm từ + giới từ</span><span>Nghĩa tiếng Việt</span><span></span></div>
-      <div id="vocab-preposition-rows" class="vocab-detail-list">${prepositions.length
-        ? prepositions.map((entry, sourceIndex) => vocabularyDetailRow('preposition', entry, { sourceIndex })).join('')
-        : vocabularyDetailRow('preposition')}</div>
+      <div id="vocab-preposition-rows" class="vocab-detail-list">${prepositionFormRows(prepositions)}</div>
+      ${suggestionFields('preposition', prepositionSuggestions,
+        item => [prepositionPhrase(item), item.meaning].filter(Boolean).join(' · '), prepositionFormRows(prepositionSuggestions))}
       <button type="button" class="btn secondary vocab-add-row" data-add-vocab-row="preposition">+ Thêm dòng giới từ</button>
     </fieldset>
     <p id="vocab-form-error" class="vocab-form-error" role="alert"></p>
@@ -189,106 +199,16 @@ export function vocabularyForm(entry, { word = '', context = '' } = {}) {
   </form>`;
 }
 
-export function vocabularyStudyCard(entry, session) {
-  const position = session.index + 1;
-  const total = session.ids.length;
-  const header = `<div class="vocab-review-progress"><span>Thẻ ${position} / ${total}</span>
-    <progress value="${session.index + Number(session.result !== null)}" max="${total}" aria-label="Tiến độ lượt ôn"></progress></div>`;
-  if (session.mode === 'flashcard') {
-    return `<div class="vocab-review">${header}
-      <p class="vocab-review-prompt">Bạn nhớ nghĩa của từ này không?</p>
-      <h3 lang="en">${e(entry.word)}</h3>
-      ${entry.context ? `<p class="vocab-example" lang="en">${e(entry.context)}</p>` : ''}
-      ${session.revealed ? `<div class="vocab-answer"><p>${e(String(entry.note ?? '').trim() || 'Bạn có thể thêm nghĩa trong sổ tay.')}</p></div>
-        <div class="vocab-review-actions"><button class="btn secondary" data-word-grade="again">Cần ôn lại</button>
-          <button class="btn primary" data-word-grade="known">Đã nhớ</button></div>`
-        : '<button class="btn primary" data-action="flip-word">Xem nghĩa</button>'}
-    </div>`;
-  }
-
-  return `<div class="vocab-review">${header}
-    <p class="vocab-review-prompt">Gõ từ tiếng Anh tương ứng</p>
-    <h3>${e(entry.note)}</h3>
-    ${session.result === null ? `<form id="vocab-spelling" class="vocab-spelling-form">
-      <label class="field" for="vocab-answer">Đáp án của bạn
-        <input id="vocab-answer" required maxlength="180" lang="en" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
-      <div class="vocab-review-actions">
-        <button type="button" class="btn secondary" data-action="skip-spelling">Xem đáp án</button>
-        <button type="submit" class="btn primary">Kiểm tra</button>
-      </div></form>` : `
-      <div class="vocab-answer ${session.result ? 'is-correct' : 'needs-review'}" role="status">
-        <span>${session.result ? 'Chính xác' : 'Cần ôn lại'}</span>
-        <p lang="en"><strong>${e(entry.word)}</strong></p>
-        ${!session.result && session.typed ? `<p>Bạn viết <span lang="en">${e(session.typed)}</span></p>` : ''}
-        ${entry.context ? `<p class="vocab-example" lang="en">${e(entry.context)}</p>` : ''}
-      </div>
-      <button class="btn primary" id="vocab-next" data-action="next-word">${position === total ? 'Xem kết quả' : 'Thẻ tiếp theo'}</button>`}
-  </div>`;
-}
-
-export function vocabularySummary(session) {
-  return `<div class="vocab-review">
-    <p>${session.mode === 'level' ? 'Đã kiểm tra đủ ba phần' : 'Đã ôn nhanh'} trên ${session.ids.length} thẻ.</p>
-    <div class="vocab-result-stats"><div><strong>${session.correct}</strong><span>Đã nhớ</span></div>
-      <div><strong>${session.wrong}</strong><span>Cần ôn lại</span></div></div>
-    <div class="vocab-review-actions">
-      <button class="btn ${session.wrong ? 'secondary' : 'primary'}" data-action="close-modal">Về sổ tay</button>
-      ${session.wrong ? `<button class="btn primary" data-review-mode="${session.mode}" data-retry-missed>Ôn lại thẻ chưa nhớ</button>` : ''}
-    </div>
-  </div>`;
-}
-
-const groupLabels = { word: 'Từ chính', family: 'Họ từ', preposition: 'Giới từ' };
-
 function wordReference(entry) {
   const { family, prepositions } = wordDetails(entry);
   return `<div class="vocab-reference-body">
-    <section><h3>Họ từ</h3><ul>${family.map(item =>
-      `<li><b lang="en">${e(item.word)}</b> <small>${e(item.part)}</small><span>${e(item.note)}</span></li>`).join('')}</ul></section>
-    <section><h3>Mẫu dùng giới từ</h3><ul>${prepositions.map(item => {
+    ${family.length ? `<section><h3>Họ từ</h3><ul>${family.map(item =>
+      `<li><b lang="en">${e(item.word)}</b> <small>${e(item.part)}</small><span>${e(item.note)}</span></li>`).join('')}</ul></section>` : ''}
+    ${prepositions.length ? `<section><h3>Mẫu dùng giới từ</h3><ul>${prepositions.map(item => {
       const phrase = prepositionPhrase(item);
       const example = item.prompt.replace('___', () => item.answer);
       return `<li><b lang="en">${e(phrase)}</b>${item.meaning ? `<span>${e(item.meaning)}</span>` : ''}
         ${phrase !== example ? `<span class="vocab-example" lang="en">${e(example)}</span>` : ''}</li>`;
-    }).join('')}</ul></section>
-  </div>`;
-}
-
-export function vocabularyLevelCard(entry, session) {
-  const level = session.levelResult?.previousLevel ?? wordLevel(entry);
-  const step = `<div class="vocab-level-step"><span>Thẻ ${session.index + 1} / ${session.ids.length}</span><span class="vocab-level-badge">Level ${level}/5</span></div>`;
-  if (session.levelResult) {
-    const { passed, checks } = session.levelResult;
-    return `<div class="vocab-level-quiz">${step}
-      <p role="status" class="vocab-answer ${passed ? 'is-correct' : 'needs-review'}">${passed
-        ? level === 5 ? 'Đã đạt cả ba phần. Từ tiếp tục ở Level 5.' : 'Đã đạt cả ba phần và lên Level ' + (level + 1) + '.'
-        : 'Giữ Level ' + level + '. Từ này vẫn đến hạn ôn hôm nay.'}</p>
-      ${passed ? `<p class="vocab-next-date">Ôn tiếp ngày ${e(entry.due.slice(8,10) + '/' + entry.due.slice(5,7))}.</p>` : ''}
-      <ol class="vocab-check-list">${checks.map(check => `<li>
-        <div><strong>${groupLabels[check.group]}</strong> <span>${check.correct ? 'Đúng' : 'Cần ôn lại'}</span></div>
-        <p>${e(check.question)}<br><b lang="en">${e(check.answer)}</b></p>
-        ${!check.correct && check.typed ? `<p>Bạn viết <span lang="en">${e(check.typed)}</span></p>` : ''}
-      </li>`).join('')}</ol>
-      <button class="btn primary" id="vocab-level-next" data-action="next-word">${session.index + 1 === session.ids.length ? 'Xem kết quả' : 'Thẻ tiếp theo'}</button>
-    </div>`;
-  }
-  if (level === 1 && !entry.lastReviewed && !session.prepared) {
-    return `<div class="vocab-level-quiz">${step}<h3 lang="en">${e(entry.word)}</h3><p>${e(entry.note)}</p>
-      ${entry.context ? `<p class="vocab-example" lang="en">${e(entry.context)}</p>` : ''}
-      ${wordReference(entry)}
-      <button class="btn primary" id="vocab-level-start" data-action="start-level-check">Bắt đầu kiểm tra</button>
-    </div>`;
-  }
-
-  return `<div class="vocab-level-quiz">${step}
-    <form id="vocab-level-form">
-      ${levelPrompts(entry).map((question, index) => `
-        <div class="field"><label for="level-answer-${index}">${index + 1}. ${groupLabels[question.group]}${question.part ? ' · ' + e(question.part) : ''}</label>
-          <div class="vocab-question" id="level-question-${index}"${question.group === 'preposition' ? ' lang="en"' : ''}>${e(question.question)}</div>
-          ${question.meaning ? `<small class="vocab-preposition-clue" id="level-meaning-${index}">${e(question.meaning)}</small>` : ''}
-          <input id="level-answer-${index}" name="level-answer" aria-describedby="level-question-${index}${question.meaning ? ' level-meaning-' + index : ''}" required maxlength="180"
-            lang="en" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`).join('')}
-      <button class="btn primary" type="submit">Kiểm tra cả ba phần</button>
-    </form>
+    }).join('')}</ul></section>` : ''}
   </div>`;
 }

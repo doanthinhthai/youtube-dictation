@@ -139,6 +139,9 @@
 .vlib-detail-group { padding: 10px; border: 1px solid var(--vlib-line); border-radius: 9px; }
 .vlib-detail-group legend, .vlib-preposition-preview legend { font-weight: 650; padding-inline: 4px; }
 .vlib-detail-list:not(:empty) { margin-bottom: 8px; }
+.vlib-detail-suggestions { margin-block-start: 8px; padding: 8px; border-radius: 9px; background: var(--vlib-soft); }
+.vlib-detail-suggestions p { margin: 0; font-weight: 650; }
+.vlib-detail-suggestions ul { margin: 4px 0 8px; padding-inline-start: 1.25rem; }
 .vlib-deck-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); max-block-size: 14rem; overflow: auto; gap: 0 8px; }
 .vlib-family-row, .vlib-preposition-row { display: grid; align-items: end; gap: 8px; padding: 8px; border-radius: 9px; background: var(--vlib-soft); }
 .vlib-family-row .vlib-button, .vlib-preposition-row .vlib-button { justify-self: end; min-inline-size: 44px; }

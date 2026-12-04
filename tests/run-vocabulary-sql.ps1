@@ -16,11 +16,16 @@ $sqlFiles = @(
     'supabase/20261204_vocabulary.sql',
     'supabase/20261204_vocabulary_rollout.sql',
     'supabase/20261204_vocabulary_library.sql',
+    'supabase/20261204_vocabulary_review.sql',
+    'supabase/20261204_vocabulary_review_snapshot.sql',
+    'supabase/20261204_vocabulary_content_patch.sql',
     'tests/sql/progress.sql',
     'tests/sql/private-lessons.sql',
     'tests/sql/vocabulary.sql',
     'tests/sql/vocabulary-rollout.sql',
-    'tests/sql/vocabulary-library.sql'
+    'tests/sql/vocabulary-library.sql',
+    'tests/sql/vocabulary-review.sql',
+    'tests/sql/vocabulary-content-patch.sql'
 )
 if ($Benchmark) { $sqlFiles += 'tests/sql/vocabulary-library-benchmark.sql' }
 

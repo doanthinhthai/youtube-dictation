@@ -9,7 +9,8 @@ import { createYouTubeMedia } from './youtube-player.js';
 import { scoreWholeInBackground } from './whole-score.js';
 import { requireVocabularyBackup } from './vocabulary-backup.js';
 import { createVocabularyCache } from './vocabulary-cache.js';
-import { createLibraryAccess, libraryFromBackup } from './vocabulary-library.js';
+import { createLibraryAccess } from './vocabulary-library.js';
+import { createReviewSessionStore } from './vocabulary-review-source.js';
 
 const app = document.querySelector('#app');
 const auth = await connectAccount(projectUrl, publishableKey);
@@ -77,6 +78,7 @@ const vocabularyCache = createVocabularyCache((() => {
 })());
 let libraryCacheUnavailable = false;
 const receiptListeners = new Map();
+const reviewStore = createReviewSessionStore(vocabularyCache);
 
 async function vocabularyRpc(name, parameters = {}, { signal, timeout = 10000 } = {}) {
   const owner = session?.user.id;
@@ -130,9 +132,12 @@ const account = createOnlineSession({
   },
   sendVocabulary: async (changes, owner) => {
     if (owner !== session?.user.id) return [];
-    const name = account.usesPagedVocabulary() ? 'dicta_vocab_library_apply' : 'dicta_vocab_apply';
+    const paged = account.usesPagedVocabulary();
+    const hasPatch = paged && changes.some(op => op.kind === 'content-patch');
+    const name = hasPatch ? 'dicta_vocab_library_apply_patch'
+      : paged ? 'dicta_vocab_library_apply' : 'dicta_vocab_apply';
     const receipts = await vocabularyRpc(name, { p_ops: changes });
-    if (name === 'dicta_vocab_library_apply') await vocabularyLibrary.acknowledge(owner, changes, receipts);
+    if (paged) await vocabularyLibrary.acknowledge(owner, changes, receipts);
     for (const receipt of receipts) for (const callback of receiptListeners.get(receipt.id) ?? []) callback(receipt);
     return receipts;
   },
@@ -251,15 +256,10 @@ async function exportVocabulary() {
   }
 }
 
-async function readLibraryReview(deckId) {
-  try {
-    const data = libraryFromBackup((await exportVocabulary()).backup);
-    return { words: data.cards.filter(card => !deckId || card.deckIds.includes(deckId)), offline: false };
-  } catch (error) {
-    const saved = await vocabularyLibrary.offlineCards();
-    if (!saved.length) throw error;
-    return { words: saved.filter(card => !deckId || card.deckIds?.includes(deckId)), offline: true };
-  }
+function openLibraryReviewSnapshot(settings, { seed, today, signal }) {
+  return vocabularyRpc('dicta_vocab_review_snapshot', {
+    p_deck: settings.deckId, p_scope: settings.scope, p_order: settings.order, p_seed: seed, p_today: today,
+  }, { timeout: 20000, signal });
 }
 
 async function privateRequest(route, method, body, mime = 'application/json', signal) {
@@ -344,7 +344,9 @@ globalThis.dictaOnline = {
   libraryOwner: () => session?.user.id,
   vocabularyLibrary,
   commitVocabulary,
-  readLibraryReview,
+  openLibraryReviewSnapshot,
+  readReviewCards: (ids, signal) => vocabularyRpc('dicta_vocab_review_cards', { p_ids: ids }, { signal }),
+  reviewStore,
   canExportVocabulary: () => Boolean(session),
   exportVocabulary,
   isWholeLesson,

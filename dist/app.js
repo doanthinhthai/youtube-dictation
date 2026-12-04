@@ -3,10 +3,12 @@ import {MAX_UPLOAD_BYTES,MAX_UPLOAD_LABEL} from './limits.js';
 import {escapeHTML as e,compare,tokens,parseSubtitles,formatTime as ft,dayKey} from './core.js';
 import {SegmentPlayer,segmentBounds,defaultShortcuts,keyCombo,displayCombo,validShortcut,submissionAction} from './practice.js';
 import {languageHTML,shortcutHTML,playbackForm} from './learning-ui.js';
-import { gradeLevelReview, newDeckWords, parseWordDetails, reviewQueue, spellingMatches, toeicDecks, vocabularyIdentity, wordDetails, wordKey, wordLevel } from './vocabulary.js';
-import { notebookEntries, vocabularyDetailRow, vocabularyForm, vocabularyLevelCard, vocabularyPage, vocabularyStudyCard, vocabularySummary } from './vocabulary-ui.js';
+import { newDeckWords, parseWordDetails, toeicDecks, vocabularyIdentity, wordDetails, wordKey } from './vocabulary.js';
+import { notebookEntries, vocabularyDetailRow, vocabularyForm, vocabularyPage } from './vocabulary-ui.js';
 import { setDeleted, visibleVocabulary } from './vocabulary-sync.js';
 import { libraryFromBackup, savedLibraryOperation } from './vocabulary-library.js';
+import { createSnapshotReviewSource, localReviewSnapshot } from './vocabulary-review-source.js';
+import { changedCardContent } from './vocabulary-card-edit.js';
 const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
 const paths={wave:'M3 10v4m4-8v12m5-16v20m5-17v14m4-10v6',home:'m3 10 9-7 9 7v10H3zm6 10v-7h6v7',library:'M4 4h5v16H4zm8 0h4v16h-4zm6 1 3-1 4 15-3 1',play:'m8 5 11 7-11 7Z',pause:'M7 5h3v14H7zm7 0h3v14h-3',back:'m14 6-6 6 6 6',next:'m10 6 6 6-6 6',repeat:'M18 3l3 3-3 3M3 11V9a3 3 0 0 1 3-3h15M6 21l-3-3 3-3m15-2v2a3 3 0 0 1-3 3H3',book:'M12 5c-4-3-8-1-9 0v15c3-2 6-2 9 0 3-2 6-2 9 0V5c-3-2-6-2-9 0Zm0 0v15',chart:'M4 20V11m7 9V4m7 16v-7M2 21h20',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6 2 3 3-1 1 3 3 2-1 3 1 3-3 2-1 3-3-1-2 3-2-3-3 1-1-3-3-2 1-3-1-3 3-2 1-3 3 1Z',plus:'M12 5v14M5 12h14',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 6 6',upload:'M12 16V3m-5 5 5-5 5 5M3 14v7h18v-7',mic:'M9 4a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2m-7 9v4m-4 0h8',link:'m9 15 6-6M8 17l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2-1 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',check:'m5 12 4 4L20 5',close:'m6 6 12 12M6 18 18 6',clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4v6l4 2',target:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',flame:'M12 2c1 6 7 7 7 13a7 7 0 0 1-14 0c0-3 1-5 4-8 0 4 2 5 3 5 2-2 1-6 0-10Z',help:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM9 8a3 3 0 0 1 6 0c0 3-3 2-3 5m0 3v1',download:'M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',edit:'m15 4 5 5M4 16 16 4a3 3 0 0 1 4 4L8 20l-5 1Z',menu:'M4 6h16M4 12h16M4 18h16',headphones:'M4 14v-3a8 8 0 0 1 16 0v3M4 13H2v7h5v-7Zm16 0h2v7h-5v-7Z',building:'M4 21V6h11v15m0-11h5v11M8 9h3m-3 4h3m-3 4h3M2 21h20',plane:'m2 13 8-2V4l2-2 2 2v7l8 2v3l-8-1v5l3 2H7l3-2v-5l-8 1Z',case:'M3 7h18v13H3Zm5 0V3h8v4M3 11c6 4 12 4 18 0m-9 0v4',hotel:'M3 21V3h18v18M8 7h2m4 0h2M8 11h2m4 0h2M9 21v-5h6v5',box:'m3 7 9-5 9 5v12l-9 4-9-4Zm0 0 9 5 9-5m-9 5v11M7 5l10 5',users:'M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-7 16v-3c0-6 14-6 14 0v3m1-16a3 3 0 0 1 0 6m2 3c3 0 3 4 3 7',leaf:'M20 3C6 1 1 8 6 15c7 6 15-1 14-12ZM3 21 17 7',food:'M4 3v7h6V3M7 3v19m10-19c-4 6-4 10 1 10m0-10v19',wallet:'M3 6h17v15H3Zm0 0V3h15v3m-3 6h7v5h-7Z',store:'M3 10h18l-2-7H5ZM4 10v11h16V10M9 21v-7h6v7',speaker:'m3 9 10-5v16L3 15Zm10-5v16m4-12c3 2 3 6 0 8m3-11c5 4 5 10 0 14'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]||paths.wave}"/></svg>`;
@@ -353,7 +355,7 @@ function updateSentenceBadges(){if($('#done-count'))$('#done-count').textContent
 function reviewHard(){const ids=current.segments.map((_,i)=>i).filter(i=>{const a=lp().answers[i];return a&&(a.revealed||a.hints||a.checks&&a.score<90);});if(!ids.length)return toast('Chưa có câu cần ôn. Hãy luyện và kiểm tra vài câu trước.');reviewMode=true;reviewIndices=ids;switchSentence(ids[0]);toast('Lượt ôn gồm '+ids.length+' câu chưa chắc.');}
 
 const vocabularyFilters = { tab: 'notebook', query: '', type: 'all', openDeck: 'office', limit: 80 };
-let vocabularySession = null;
+let reviewDialog;
 
 function scopedLibraryActions(owner) {
   const guard = action => (...args) => {
@@ -379,7 +381,7 @@ function wordsView() {
         openImport: options => openVocabularyBulk(options),
         openTemplates: options => openVocabularyBulk({ ...options, starter: true }),
         exportLibrary,
-        openReview: openLibraryReview,
+        openReview: openVocabularyReview,
       });
     }).catch(error => { if (host.isConnected) host.textContent = error.message; });
     return;
@@ -502,6 +504,16 @@ async function saveLesson(){collectDraft();try{const dur=$('#editor-media').dura
 function cleanupRecording(){clearInterval(recordTimer);if(record&&record.state==='recording'){record.onstop=null;record.stop();}recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;record=null;}
 async function toggleRecording(){if(record?.state==='recording'){record.stop();return;}try{recordStream=await navigator.mediaDevices.getUserMedia({audio:true});const type=['audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));record=new MediaRecorder(recordStream,type?{mimeType:type}:undefined);const chunks=[];record.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data);};record.onstop=()=>{clearInterval(recordTimer);recordStream?.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks,{type:record.mimeType});const file=new File([blob],'Recording-'+Date.now()+(record.mimeType.includes('mp4')?'.m4a':'.webm'),{type:record.mimeType});record=null;$('#record-button').innerHTML=icon('mic')+'Ghi âm lại';$('#record-status').classList.remove('recording');handleMedia(file);};record.start(1000);let seconds=0;$('#record-button').textContent='Dừng & dùng bản ghi';$('#record-status').classList.add('recording');recordTimer=setInterval(()=>{$('#record-time').textContent=ft(++seconds);if(seconds>=1800)record.stop();},1000);}catch(err){cleanupRecording();toast('Không truy cập được microphone. Kiểm tra quyền của trình duyệt hoặc tải file ghi âm lên.',true);}}
 
+const legacyVocabularyEdits = new WeakMap();
+
+function legacyVocabularyScalars(form) {
+  return {
+    word: $('#new-word', form).value.trim(), note: $('#new-note', form).value.trim(),
+    kind: $('#new-kind', form).value, partOfSpeech: $('#new-part', form).value,
+    context: $('#new-context', form).value.trim(),
+  };
+}
+
 function wordModal(entry) {
   const segment = page === 'practice' ? current?.segments[index] : null;
   const selected = window.getSelection()?.toString().trim();
@@ -514,6 +526,15 @@ function wordModal(entry) {
   }
   modal(entry ? 'Sửa từ' : 'Thêm từ vào sổ tay',
     vocabularyForm(entry, { word: selected || missing || '', context: segment?.text || '' }));
+  if (entry) {
+    const form = $('#word-form', dialog);
+    const touched = new Set();
+    legacyVocabularyEdits.set(form, { baseline: { ...entry, ...legacyVocabularyScalars(form) }, touched, accepted: new Set() });
+    form.addEventListener('input', event => {
+      const row = event.target.closest('[data-vocab-row]');
+      if (row) touched.add(row.dataset.vocabRow);
+    });
+  }
 }
 
 async function openLibraryWordEditor(card, defaults) {
@@ -527,20 +548,26 @@ async function openLibraryWordEditor(card, defaults) {
 }
 
 function saveVocabularyEntry(form) {
-  const word = $('#new-word').value.trim();
+  const scalars = legacyVocabularyScalars(form);
+  const { word } = scalars;
   if (!word) return;
   const entry = state.words.find(item => item.id === form.dataset.wordId);
-  const family = $$('[data-vocab-row="family"]', form).map(row => ({
+  const edit = legacyVocabularyEdits.get(form);
+  const editFamily = !entry || edit?.touched.has('family');
+  const editPrepositions = !entry || edit?.touched.has('preposition');
+  const family = editFamily ? $$('[data-vocab-row="family"]', form).map(row => ({
     part: $('[name="family-part"]', row).value,
     word: $('[name="family-word"]', row).value,
     note: $('[name="family-note"]', row).value,
-  }));
-  const prepositions = $$('[data-vocab-row="preposition"]', form).map(row => ({
+  })) : [];
+  const prepositions = editPrepositions ? $$('[data-vocab-row="preposition"]', form).map(row => ({
     phrase: $('[name="preposition-phrase"]', row).value,
     meaning: $('[name="preposition-meaning"]', row).value,
     sourceIndex: row.dataset.sourceIndex,
-  }));
-  const previousPrepositions = wordDetails(entry ?? { word: form.dataset.detailWord }).prepositions;
+  })) : [];
+  const previousPrepositions = !entry || edit?.accepted.has('preposition')
+    ? wordDetails({ word: form.dataset.detailWord }).prepositions
+    : entry.prepositions ?? [];
   let details;
   try {
     details = parseWordDetails(family, prepositions, { headword: word, previousPrepositions });
@@ -548,20 +575,17 @@ function saveVocabularyEntry(form) {
     $('#vocab-form-error').textContent = error.message;
     return;
   }
-  const draft = {
-    ...details,
-    word,
-    note: $('#new-note').value.trim(),
-    kind: $('#new-kind').value,
-    partOfSpeech: $('#new-part').value,
-    context: $('#new-context').value.trim(),
-  };
+  const inputs = { ...scalars, ...(editFamily && { family: details.family }),
+    ...(editPrepositions && { prepositions: details.prepositions }) };
+  const patch = entry ? changedCardContent(edit?.baseline ?? entry, inputs) : inputs;
+  if (entry && !Object.keys(patch).length) { closeModal(); return; }
+  const draft = entry ? { ...entry, ...patch } : patch;
   if (state.words.some(item => item !== entry && !item.deletedAt && vocabularyIdentity(item) === vocabularyIdentity(draft))) {
     $('#vocab-form-error').textContent = 'Sổ tay đã có thẻ cùng từ, từ loại và nghĩa.';
     return;
   }
   const similar = state.words.some(item => item !== entry && !item.deletedAt && wordKey(item.word) === wordKey(word));
-  const words = entry ? state.words.map(item => item === entry ? { ...entry, ...draft } : item)
+  const words = entry ? state.words.map(item => item === entry ? draft : item)
     : [...state.words, { ...draft, id: crypto.randomUUID(), lessonId: page === 'practice' ? current?.id : null, stage: 0, due: dayKey() }];
   if (!saveVocabularyWords(words)) return;
   dialog.close();
@@ -589,100 +613,91 @@ function addVocabularyFromDeck(deckId, entryIndex) {
   if (similar) toast('Sổ tay có thẻ cùng cách viết với nghĩa hoặc từ loại khác.');
 }
 
-async function openLibraryReview({ deckId, mode }) {
-  const owner = online.libraryOwner();
-  const { words, offline } = await online.readLibraryReview(deckId);
-  if (page !== 'words' || online.libraryOwner() !== owner) return;
-  if (offline) toast('Đang ôn từ bản lưu trên thiết bị. Danh sách có thể chưa đủ.');
-  startVocabularyReview(mode, null, words);
-}
+const legacyReviewDeck = word => wordKey(word.topic) ? 'topic:' + wordKey(word.topic) : 'uncategorized';
 
-function startVocabularyReview(mode, missedIds = null, libraryWords = null) {
-  const due = reviewQueue(visibleVocabulary(libraryWords ?? state.words), mode);
-  const missed = missedIds && new Set(missedIds);
-  const ids = missed ? due.filter(id => missed.has(id)) : due;
-  if (!ids.length) return toast('Bạn đã ôn hết từ đến hạn.');
-  vocabularyFilters.tab = 'notebook';
-  vocabularySession = { mode, ids, libraryWords, owner: libraryWords && online.libraryOwner(),
-    index: 0, correct: 0, wrong: 0, revealed: false, result: null, typed: '', prepared: false, levelResult: null, missedIds: [] };
-  showVocabularyReview();
-}
+async function openVocabularyReview({ deckId = null } = {}) {
+  const owner = online?.libraryOwner();
+  const paged = Boolean(online?.usesPagedVocabulary());
+  const { showVocabularyReview } = await import('./vocabulary-review-ui.js');
+  if (page !== 'words' || reviewDialog?.open || online?.libraryOwner() !== owner) return;
 
-function showVocabularyReview() {
-  const session = vocabularySession;
-  const word = (session.libraryWords ?? state.words).find(entry => entry.id === session.ids[session.index] && !entry.deletedAt);
-  if (!word) {
-    modal('Kết quả ôn tập', vocabularySummary(session));
-    $('.modal-body button')?.focus();
-    return;
+  function ensureOwner() {
+    if (online?.libraryOwner() !== owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
   }
-  if (session.mode === 'level') {
-    modal('Luyện theo level', vocabularyLevelCard(word, session));
-    ($('#vocab-level-next') || $('#vocab-level-start') || $('#level-answer-0'))?.focus();
-    return;
-  }
-  modal(session.mode === 'spelling' ? 'Gõ từ tiếng Anh' : 'Ôn thẻ từ vựng', vocabularyStudyCard(word, session));
-  ($('.vocab-review input') || $('.vocab-review button'))?.focus();
-}
-
-function advanceVocabularyReview() {
-  if (!vocabularySession || vocabularySession.result === null) return;
-  vocabularySession.index++;
-  vocabularySession.revealed = false;
-  vocabularySession.prepared = false;
-  vocabularySession.levelResult = null;
-  vocabularySession.result = null;
-  vocabularySession.typed = '';
-  showVocabularyReview();
-}
-
-function gradeVocabularyWord(known, typed = '') {
-  const session = vocabularySession;
-  if (!session || session.result !== null) return;
-  session.result = known;
-  session.typed = typed;
-  if (known) session.correct++;
-  else {
-    session.wrong++;
-    session.missedIds.push(session.ids[session.index]);
-  }
-  if (session.mode === 'flashcard') advanceVocabularyReview();
-  else showVocabularyReview();
-}
-async function submitVocabularyLevel(form) {
-  const session = vocabularySession;
-  if (session?.mode !== 'level' || session.result !== null || session.saving) return;
-  const source = session.libraryWords ?? state.words;
-  const index = source.findIndex(entry => entry.id === session.ids[session.index]);
-  const entry = source[index];
-  if (!entry) return;
-  const outcome = gradeLevelReview(entry, new FormData(form).getAll('level-answer'));
-  if (!outcome) return;
-  if (session.libraryWords) {
-    if (online.libraryOwner() !== session.owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
-    const { level, due, lastReviewed } = outcome.word;
-    session.saving = true;
-    try {
-      const [receipt] = await online.commitVocabulary([{
-        id: crypto.randomUUID(), kind: 'schedule', cardId: entry.id, version: entry.scheduleVersion,
-        value: { level, due, lastReviewed },
-      }]);
-      if (!savedLibraryOperation(receipt)) throw new Error('Chưa lưu được lịch ôn. Hãy mở lại bộ từ để tải lịch mới nhất.');
-      outcome.word.scheduleVersion = receipt.version ?? entry.scheduleVersion + 1;
-      source[index] = outcome.word;
-    } finally {
-      session.saving = false;
-    }
-    if (vocabularySession !== session) return;
-  } else if (!saveVocabularyWords(source.map((word, position) => position === index ? outcome.word : word))) return;
-  session.levelResult = { ...outcome, previousLevel: wordLevel(entry) };
-  session.result = outcome.passed;
-  if (outcome.passed) session.correct++;
-  else {
-    session.wrong++;
-    session.missedIds.push(entry.id);
-  }
-  showVocabularyReview();
+  const refresh = () => {
+    if (page !== 'words' || online?.libraryOwner() !== owner) return;
+    if (vocabularyLibraryMount) void vocabularyLibraryMount.refresh();
+    else wordsView();
+  };
+  let refreshAfterClose = false;
+  reviewDialog = showVocabularyReview({
+    owner, initialDeckId: deckId,
+    async readDecks() {
+      ensureOwner();
+      if (paged) return (await online.vocabularyLibrary.readContext()).decks;
+      return [...new Map(visibleVocabulary(state.words).map(word => {
+        const id = legacyReviewDeck(word);
+        return [id, { id, name: String(word.topic ?? '').trim() || 'Chưa phân loại' }];
+      })).values()];
+    },
+    sessionStore: owner && online?.reviewStore,
+    async createSource(settings, signal, storedSnapshot) {
+      ensureOwner();
+      const today = dayKey();
+      if (!paged) {
+        const words = visibleVocabulary(state.words).map(word => ({ ...word, deckIds: [legacyReviewDeck(word)] }));
+        const snapshot = storedSnapshot ?? localReviewSnapshot(words, { ...settings, today });
+        return createSnapshotReviewSource(snapshot, async ids => {
+          ensureOwner();
+          const selected = new Set(ids);
+          return state.words.filter(word => selected.has(word.id));
+        });
+      }
+      let local;
+      let snapshot = storedSnapshot;
+      if (!snapshot) {
+        try {
+          snapshot = await online.openLibraryReviewSnapshot(settings, { seed: crypto.randomUUID(), today, signal });
+        } catch (error) {
+          ensureOwner();
+          if (signal.aborted || error.code) throw error;
+          local = await online.vocabularyLibrary.offlineCards();
+          ensureOwner();
+          if (!local.length) throw error;
+          snapshot = { ...localReviewSnapshot(local, { ...settings, today }), offline: true };
+        }
+      } else if (snapshot.offline && navigator.onLine === false) {
+        local = await online.vocabularyLibrary.offlineCards();
+      }
+      ensureOwner();
+      const cached = local?.length ? new Map(local.map(word => [word.id, word])) : null;
+      return createSnapshotReviewSource(snapshot, async ids => {
+        ensureOwner();
+        if (cached) return ids.map(id => cached.get(id)).filter(Boolean);
+        return online.readReviewCards(ids, signal);
+      }, { offline: Boolean(cached) });
+    },
+    async saveSchedule(operation) {
+      ensureOwner();
+      if (paged) {
+        const [receipt] = await online.commitVocabulary([operation]);
+        if (receipt?.status === 'conflict') return 'conflict';
+        if (!savedLibraryOperation(receipt)) throw new Error('Chưa lưu được lịch ôn. Hãy mở lại lượt ôn để tải lịch mới nhất.');
+      } else {
+        const word = state.words.find(entry => entry.id === operation.cardId && !entry.deletedAt);
+        if (!word || !saveVocabularyWords(state.words.map(entry => entry === word ? { ...word, ...operation.value } : entry))) {
+          throw new Error('Chưa lưu được lịch ôn. Bạn có thể chọn Ôn ngay để luyện.');
+        }
+      }
+      if (!reviewDialog?.open) refresh();
+      else refreshAfterClose = true;
+      return true;
+    },
+    onClose() {
+      reviewDialog = undefined;
+      if (refreshAfterClose) refresh();
+    },
+  });
 }
 
 function download(name,content,type='application/json'){const url=URL.createObjectURL(new Blob([content],{type}));const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
@@ -758,6 +773,7 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
   if (btn.dataset.vocabDeck) { addVocabularyFromDeck(btn.dataset.vocabDeck, btn.dataset.vocabEntry); return; }
   if (btn.dataset.addVocabRow) {
     const group = btn.dataset.addVocabRow;
+    legacyVocabularyEdits.get(btn.closest('form'))?.touched.add(group);
     const list = group === 'family' ? $('#vocab-family-rows') : $('#vocab-preposition-rows');
     list.insertAdjacentHTML('beforeend', vocabularyDetailRow(group));
     $('select, input', list.lastElementChild)?.focus();
@@ -765,9 +781,22 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
   }
   if (btn.hasAttribute('data-remove-vocab-row')) {
     const row = btn.closest('[data-vocab-row]');
+    legacyVocabularyEdits.get(btn.closest('form'))?.touched.add(row.dataset.vocabRow);
     const add = $('[data-add-vocab-row]', row.closest('.vocab-detail-section'));
     row.remove();
     add?.focus();
+    return;
+  }
+  if (btn.dataset.vocabUseSuggestions) {
+    const group = btn.dataset.vocabUseSuggestions;
+    const block = btn.closest('[data-vocab-suggestion-group]');
+    const list = group === 'family' ? $('#vocab-family-rows') : $('#vocab-preposition-rows');
+    const edit = legacyVocabularyEdits.get(btn.closest('form'));
+    edit?.touched.add(group);
+    edit?.accepted.add(group);
+    list.replaceChildren($('template', block).content.cloneNode(true));
+    block.remove();
+    $('input:not([type="hidden"]), select', list)?.focus();
     return;
   }
   if (btn.dataset.editWord) {
@@ -779,13 +808,8 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
     deleteVocabularyWord(btn.dataset.deleteWord);
     return;
   }
-  if (btn.dataset.reviewMode) {
-    const missed = btn.hasAttribute('data-retry-missed') ? vocabularySession?.missedIds : null;
-    startVocabularyReview(btn.dataset.reviewMode, missed, vocabularySession?.libraryWords);
-    return;
-  }
-  if (btn.dataset.wordGrade && vocabularySession?.revealed) {
-    gradeVocabularyWord(btn.dataset.wordGrade === 'known');
+  if (btn.dataset.action === 'vocabulary-review') {
+    await openVocabularyReview({ deckId: btn.dataset.reviewTopic ? legacyReviewDeck({ topic: btn.dataset.reviewTopic }) : null });
     return;
   }
   const action=btn.dataset.action;if(!action)return;
@@ -819,16 +843,6 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
   else if(action==='retry-language')loadLanguage();
   else if(action==='export-srt')exportSrt();else if(action==='save-word'||action==='new-word')wordModal();
 
-  else if (action === 'flip-word' && vocabularySession) {
-    vocabularySession.revealed = true;
-    showVocabularyReview();
-  }
-  else if (action === 'start-level-check' && vocabularySession?.mode === 'level') {
-    vocabularySession.prepared = true;
-    showVocabularyReview();
-  }
-  else if (action === 'skip-spelling') gradeVocabularyWord(false);
-  else if (action === 'next-word') advanceVocabularyReview();
   else if(action==='export-state')download('dicta-progress-'+dayKey()+'.json',JSON.stringify({app:'dicta',version:1,exportedAt:new Date().toISOString(),state},null,2));
   else if(action==='transcribe'){await runJob({action:'transcribe',media:draft.media,model:state.settings.model},result=>{draft.segments=result.segments;renderEditor();});}
   else if(action==='youtube-import'){const url=$('#youtube-url').value.trim();if(!/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(url))return toast('Nhập link YouTube hợp lệ.',true);$('#import-work').innerHTML='<div id="import-job"></div>';await runJob({action:'youtube',url,model:state.settings.model},result=>{draft={...result,topic:'Cá nhân',part:'3',level:'Advanced',source:'YouTube · Transcript Whisper local'};renderEditor();});}
@@ -859,28 +873,11 @@ document.addEventListener('submit', event => {
   if (event.target.id === 'word-form') {
     event.preventDefault();
     saveVocabularyEntry(event.target);
-  } else if (event.target.id === 'vocab-level-form') {
-    event.preventDefault();
-    void submitVocabularyLevel(event.target).catch(error => toast(error.message, true));
-  } else if (event.target.id === 'vocab-spelling') {
-    event.preventDefault();
-    const session = vocabularySession;
-    if (!session || session.result !== null) return;
-    const entry = (session.libraryWords ?? state.words).find(word => word.id === session.ids[session.index]);
-    const typed = $('#vocab-answer').value.trim();
-    if (entry && typed) gradeVocabularyWord(spellingMatches(entry.word, typed), typed);
   }
 });
 dialog.addEventListener('cancel',event=>{event.preventDefault();closeModal();});dialog.addEventListener('close', () => {
   $$('audio,video', dialog).forEach(media => media.pause());
   cleanupRecording();
-  if (vocabularySession) {
-    vocabularySession = null;
-    if (page === 'words') {
-      wordsView();
-      $('#vocab-query')?.focus();
-    }
-  }
 });
 document.addEventListener('keydown',event=>{
   if (event.key === 'Escape' && !dialog.open && $('.shell')?.classList.contains('menu-open')) {

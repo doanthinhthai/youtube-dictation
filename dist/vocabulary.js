@@ -25,9 +25,9 @@ export function wordDetails(entry) {
   };
 }
 
-export function levelPrompts(entry) {
+export function levelPrompts(entry, { partial = false } = {}) {
   const { family, prepositions } = wordDetails(entry);
-  if (!String(entry.note ?? '').trim() || !tokens(entry.word).length || !family.length || !prepositions.length) return [];
+  if (!String(entry.note ?? '').trim() || !tokens(entry.word).length || (!partial && (!family.length || !prepositions.length))) return [];
   return [
     { group: 'word', question: entry.note, answer: entry.word },
     ...family.map(item => ({ group: 'family', question: item.note, part: item.part, answer: item.word })),
@@ -44,8 +44,8 @@ export function reviewQueue(words, mode, today = dayKey()) {
   }).map(word => word.id);
 }
 
-export function gradeLevelReview(entry, answers, date = new Date()) {
-  const prompts = levelPrompts(entry);
+export function gradeLevelReview(entry, answers, date = new Date(), options) {
+  const prompts = levelPrompts(entry, options);
   if (!prompts.length) return null;
   const checks = prompts.map((prompt, index) => ({
     ...prompt,

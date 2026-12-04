@@ -1,0 +1,109 @@
+.vr-interaction {
+  --vr-ink: #253337;
+  --vr-muted: #52635f;
+  --vr-line: #dce4dd;
+  --vr-surface: #fff;
+  --vr-soft: #f3f7f1;
+  --vr-green: #315d4e;
+  --vr-red: #963e35;
+  display: grid;
+  min-inline-size: 0;
+  gap: 12px;
+  color: var(--vr-ink);
+}
+
+.vr-interaction [hidden] { display: none !important; }
+.vr-interaction :is(button, [tabindex]):focus-visible { outline: 2px solid #547b60; outline-offset: 2px; }
+
+.vr-action, .vr-flashcard-face, .vr-match-tile, .vr-match-reveal {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border: 1px solid var(--vr-line);
+  border-radius: 9px;
+  background: var(--vr-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.vr-interaction button:disabled { cursor: default; }
+.vr-action { padding: 8px 14px; font-weight: 650; }
+.vr-action:hover:not(:disabled), .vr-match-tile:where(:hover):not(:disabled), .vr-match-reveal:hover { background: var(--vr-soft); }
+.vr-action:disabled { color: var(--vr-muted); opacity: .65; }
+.vr-action.vr-action-missed { color: var(--vr-red); }
+.vr-action.vr-action-recalled { color: #fff; background: var(--vr-green); border-color: var(--vr-green); }
+.vr-action.vr-action-recalled:hover { background: #22483a; border-color: #22483a; }
+
+.vr-flashcard-face {
+  inline-size: 100%;
+  min-block-size: 190px;
+  padding: clamp(14px, 5vw, 28px);
+  border-radius: 14px;
+  background: var(--vr-soft);
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  overflow-wrap: anywhere;
+  transform: translateX(var(--vr-swipe-offset, 0px));
+  transition: transform 150ms ease-out;
+}
+
+.vr-flashcard-face.is-dragging { transition: none; }
+.vr-flashcard-front, .vr-flashcard-back { display: grid; place-items: center; gap: 9px; }
+.vr-language { color: var(--vr-muted); font-size: .8125rem; font-weight: 650; }
+.vr-flashcard-word { font-size: clamp(1.45rem, 5vw, 2.4rem); font-weight: 700; line-height: 1.14; }
+.vr-flashcard-meaning { font-size: 1.125rem; }
+.vr-flashcard-part { color: var(--vr-muted); font-size: .875rem; }
+.vr-flashcard-example { color: var(--vr-muted); font-style: italic; }
+.vr-flashcard-family { display: grid; gap: 4px; padding-block: 6px; }
+.vr-flashcard-flip { color: var(--vr-green); font-size: .875rem; font-weight: 650; margin-block-start: 4px; }
+.vr-flashcard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.vr-interaction .vr-interaction-hint { margin: 0; color: var(--vr-muted); font-size: .8125rem; }
+
+.vr-match-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vr-match-column { display: grid; align-content: start; gap: 6px; min-inline-size: 0; }
+.vr-match-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.vr-match-tile {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 44px;
+  min-block-size: 60px;
+  gap: 4px;
+  padding: 7px 8px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.vr-match-label {
+  display: -webkit-box;
+  min-inline-size: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.vr-match-tile:only-child .vr-match-label { display: block; }
+.vr-match-tile[aria-pressed="true"] { background: #e4e8f7; border-color: #636ca2; }
+.vr-match-tile.is-matched { background: #e8f3ec; border-color: #91af9d; color: #245746; }
+.vr-match-tile.is-wrong { background: #fbeeed; border-color: #ae655c; animation: vr-match-shake 230ms ease-in-out; }
+.vr-match-reveal { align-self: center; padding: 0; font-weight: 700; color: var(--vr-green); }
+.vr-match-reveal[aria-expanded="true"] { background: var(--vr-soft); }
+.vr-interaction .vr-match-full { flex: 1 0 100%; margin: 0; padding: 7px; background: var(--vr-soft); overflow-wrap: anywhere; }
+.vr-interaction .vr-match-feedback { min-block-size: 1.5em; margin: 0; color: var(--vr-muted); }
+.vr-match-result-title { margin: 0; }
+.vr-match-results { display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
+.vr-match-results li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 7px 0; border-block-end: 1px solid var(--vr-line); }
+.vr-match-result-pair { overflow-wrap: anywhere; }
+.vr-match-errors { color: var(--vr-muted); }
+.vr-match > .vr-action { justify-self: start; }
+
+@keyframes vr-match-shake {
+  25%, 75% { transform: translateX(-3px); }
+  50% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vr-flashcard-face { transform: none; transition: none; }
+  .vr-match-tile.is-wrong { animation: none; }
+}
