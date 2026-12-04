@@ -32,7 +32,43 @@ Schema cần PostgreSQL từ 13 với UTF-8. NORMALIZE/NFKC và gen_random_uuid(
 
 Chạy lại preflight. Cả vocabulary_compatible, vocabulary_schema_present và rollout_tools_present phải là true. tests/sql/local-bootstrap.sql chỉ dùng với Docker thử nghiệm vì Supabase đã cung cấp Auth, Storage và role thật.
 
-3. Trong Supabase Authentication tạo hai tài khoản thử A và B. Muốn thử tài khoản cũ, tạo bản ghi fixture cho A trước lần đăng nhập đầu tiên trên bản mới. Dùng UUID thật của tài khoản thử trong **project staging**, thay giá trị mẫu dưới đây.
+3. Tạo hai tài khoản email trên **project staging**.
+
+   1. Mở **Authentication → Sign In / Providers → Email** và bật Email nếu đang tắt.
+   2. Mở **Authentication → Users → Add user → Create new user**. Nhập email và mật khẩu của A, chọn **Auto Confirm User**, rồi tạo. Lặp lại với email và mật khẩu khác cho B. Sao chép UUID của từng tài khoản từ danh sách Users.
+   3. Nếu dùng A để thử kho cũ, nạp dữ liệu vào A trước khi A đăng nhập app. Sau đó mở app bằng hai hồ sơ trình duyệt riêng. Chọn **Đăng nhập**, điền email đầy đủ và mật khẩu của A hoặc B. App gửi email trực tiếp tới Supabase Auth, nên hai tài khoản thử có thể dùng ngay mà chưa đặt tên người dùng.
+
+### Nạp kho cũ cho tài khoản A
+
+Để lấy dữ liệu thật, chạy câu **SELECT** này trong SQL Editor **production** với UUID của tài khoản nguồn. Câu lệnh chỉ xuất mảng `value.words` và giữ nguyên ID, level, hạn ôn. Giữ kết quả riêng vì có thể chứa ghi chú thật.
+
+~~~sql
+select replace(encode(convert_to((value->'words')::text, 'UTF8'), 'base64'), chr(10), '') as words_b64
+from public.dicta_online_state
+where user_id = 'SOURCE_UUID'::uuid
+  and jsonb_typeof(value->'words') = 'array';
+~~~
+
+Sao chép riêng giá trị `words_b64`. Chuyển sang SQL Editor **staging**, thay UUID bằng UUID của A và dán giá trị đó vào chỗ `PASTE_WORDS_BASE64`. Lệnh chỉ chèn cho A chưa có hàng trạng thái và chưa chuyển kho. Nếu A đã đăng nhập và tự khởi tạo kho bảng, hãy chọn một tài khoản thử mới.
+
+~~~sql
+do $seed$
+declare
+  owner_id uuid := 'STAGING_A_UUID'::uuid;
+  words jsonb := convert_from(decode('PASTE_WORDS_BASE64', 'base64'), 'UTF8')::jsonb;
+begin
+  if jsonb_typeof(words) is distinct from 'array' then
+    raise exception 'Expected a JSON array of legacy words';
+  end if;
+  if exists(select 1 from public.dicta_vocab_migrations where user_id = owner_id) then
+    raise exception 'Choose a staging user that has not migrated';
+  end if;
+  insert into public.dicta_online_state(user_id, value)
+    values (owner_id, jsonb_build_object('words', words));
+end $seed$;
+~~~
+
+Nếu SELECT không trả mảng hoặc dữ liệu thật không có nhóm trùng để thử `apply`, dùng tài khoản staging mới và cặp thẻ mẫu sau. Chạy `report` rồi `preview` cho UUID staging. Khi đã kiểm tra lựa chọn thẻ giữ lại, chạy `apply` theo mục bên dưới. Lệnh chỉ ghi phương án vào staging. Việc chuyển kho là bước riêng.
 
 ~~~sql
 insert into public.dicta_online_state(user_id,value)
@@ -46,9 +82,11 @@ Có thể thử A với kho cũ và B đã chuyển. Tài khoản B không có k
 
 ## Worker thử từ nhánh hiện tại
 
-Tại PowerShell trong thư mục repo, trên codex/vocab-library, tạo bản sao chạy thử trong TEMP và đổi cả URL ở frontend lẫn Worker. Worker chỉ trả cấu hình khi URL frontend trùng URL của project trên Worker.
+Tại PowerShell trong thư mục repo, trên codex/vocab-library, tạo bản sao chạy thử trong TEMP và đổi cả URL ở frontend lẫn Worker. Trình duyệt chỉ chấp nhận cấu hình Worker khi hai URL khớp.
 
 ~~~powershell
+$branch = git branch --show-current
+if ($branch -ne 'codex/vocab-library') { throw 'Mở nhánh codex/vocab-library trước' }
 $cfg = Get-Content -Raw wrangler.jsonc | ConvertFrom-Json -AsHashtable
 $testUrl = (Read-Host 'URL project Supabase staging').Trim()
 if ($testUrl -notmatch '^https://[a-z0-9-]+\.supabase\.co$' -or $testUrl -eq $cfg.vars.SUPABASE_URL) {
@@ -81,15 +119,39 @@ Chạy tại thư mục TEMP rồi mở http://127.0.0.1:8787. Lệnh npx có th
 npx --package wrangler@4.171.0 wrangler dev --local --ip 127.0.0.1 --port 8787
 ~~~
 
-Dùng hai hồ sơ trình duyệt độc lập để thử trên một máy. Nếu cần thử bằng điện thoại qua HTTPS, có thể deploy **Worker staging mang tên đã sinh trong thư mục TEMP**. Trước khi chạy, kiểm tra tên và URL staging trong wrangler.jsonc, rồi đặt hai namespace_id rate-limit riêng chưa dùng trên tài khoản Cloudflare. Chạy tại thư mục TEMP. Wrangler sẽ yêu cầu nhập key staging.
+Dùng hai hồ sơ trình duyệt độc lập để thử trên một máy. Lệnh `wrangler dev --local` chạy Worker trên máy bạn, không tải Worker lên Cloudflare.
+
+### Deploy thử qua HTTPS với quyền giới hạn ở Worker staging
+
+1. Trong Cloudflare Dashboard, tạo một Worker mẫu với đúng tên staging đã sinh trong TEMP, dạng `dicta-rollout-xxxxxxxx`. Trong **Account API tokens**, tạo token thuộc tài khoản với quyền **Editor** chỉ trên Worker staging đó. Giữ nguyên routes và custom domain của production. Nếu dashboard chưa có phạm vi từng Worker, dùng một tài khoản Cloudflare riêng cho staging và token chỉ có quyền trong tài khoản đó, hoặc tiếp tục chạy local.
+2. Trong `wrangler.jsonc` ở TEMP, kiểm tra URL Supabase staging và đặt hai `namespace_id` rate limit khác production. Chạy đoạn dưới tại TEMP. Wrangler dùng token giới hạn quyền thay cho phiên đăng nhập tương tác. Nhập hai key lấy từ **Supabase staging** khi các lệnh `secret put` yêu cầu. [Phân quyền Worker và Wrangler](https://developers.cloudflare.com/workers/authorization/)
 
 ~~~powershell
-npx --package wrangler@4.171.0 wrangler secret put SUPABASE_PUBLISHABLE_KEY
-npx --package wrangler@4.171.0 wrangler secret put SUPABASE_SECRET_KEY
-npx --package wrangler@4.171.0 wrangler deploy
+$configPath = (Resolve-Path wrangler.jsonc).Path
+$workerName = (Get-Content -Raw $configPath | ConvertFrom-Json).name
+if ($workerName -notmatch '^dicta-rollout-[0-9a-f]{8}$') { throw 'Mở thư mục TEMP của staging trước' }
+$env:CLOUDFLARE_ACCOUNT_ID = (Read-Host 'Cloudflare account ID chứa Worker staging').Trim()
+$env:CLOUDFLARE_API_TOKEN = Read-Host -MaskInput 'Token chỉ được sửa Worker staging'
+try {
+  if ($env:CLOUDFLARE_ACCOUNT_ID -notmatch '^[0-9a-f]{32}$' -or -not $env:CLOUDFLARE_API_TOKEN) {
+    throw 'Cần account ID và token staging'
+  }
+  npx --package wrangler@4.171.0 wrangler secret put SUPABASE_PUBLISHABLE_KEY --config $configPath --name $workerName
+  if ($LASTEXITCODE -ne 0) { throw 'Chưa lưu được publishable key staging' }
+  npx --package wrangler@4.171.0 wrangler secret put SUPABASE_SECRET_KEY --config $configPath --name $workerName
+  if ($LASTEXITCODE -ne 0) { throw 'Chưa lưu được secret key staging' }
+  npx --package wrangler@4.171.0 wrangler deploy --config $configPath --name $workerName
+  if ($LASTEXITCODE -ne 0) { throw 'Chưa deploy được Worker staging' }
+} finally {
+  Remove-Item Env:CLOUDFLARE_API_TOKEN, Env:CLOUDFLARE_ACCOUNT_ID -ErrorAction SilentlyContinue
+}
 ~~~
 
-Nếu thử Google OAuth, thêm địa chỉ thử + /?auth=signin vào Supabase Authentication → URL Configuration, và cấu hình redirect URI Supabase staging /auth/v1/callback trong Google Cloud.
+### Google OAuth trên staging
+
+1. Trong Google Auth Platform → **Clients**, tạo OAuth client loại **Web application** cho staging. Thêm origin của app thử vào **Authorized JavaScript origins**. Trong **Authorized redirect URIs**, dán callback từ Google provider của Supabase staging, dạng `https://<staging-ref>.supabase.co/auth/v1/callback`. Nếu Google đặt ứng dụng External ở chế độ Testing, thêm các email Google dùng thử trong **Audience → Test users**. [Cấu hình Google cho Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Chế độ Testing của Google](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)
+2. Trong Supabase **staging → Authentication → Sign In / Providers → Google**, bật provider. Dán Google Client ID và Client Secret staging vào đây. Hai giá trị này thuộc cấu hình Supabase Auth.
+3. Trong **Authentication → URL Configuration** của Supabase staging, đặt Site URL thành địa chỉ app thử. Thêm chính xác `<origin>/?auth=signin` vào Redirect URLs, ví dụ `http://127.0.0.1:8787/?auth=signin` hoặc URL HTTPS của Worker thử. Dùng đúng origin khi bắt đầu và hoàn tất đăng nhập trong cùng hồ sơ trình duyệt. [Redirect URLs của Supabase](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## Báo cáo, xem trước và xác nhận gộp
 
