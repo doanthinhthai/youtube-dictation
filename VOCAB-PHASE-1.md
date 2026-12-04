@@ -52,8 +52,10 @@ supabase db dump --linked --schema public --file "C:\path\to\private-backup\dict
 supabase db dump --linked --schema public --data-only --use-copy --file "C:\path\to\private-backup\dicta-data.sql"
 ~~~
 
-2. Chọn thời điểm chuyển khi người học đã đồng bộ các thiết bị đang chỉnh sửa. Chạy file supabase/20261204_vocabulary.sql **một lần** bằng SQL Editor hoặc trình chạy migration. Việc chép dữ liệu theo tài khoản có thể chạy lại. Bản frontend mới khởi tạo bảng cho tài khoản chưa có khóa words. Tài khoản có khóa words dùng kho cũ đến khi chuyển thành công.
-3. Chuyển thử một tài khoản. Thay ACCOUNT_UUID bằng UUID lấy từ Supabase Authentication. Hàm khóa theo tài khoản và hàng tiến độ, dùng lại id từng thẻ, tạo bộ theo topic hoặc dùng **Chưa phân loại**, rồi đối chiếu checksum các trường và số bản ghi trước khi bật cờ.
+2. Chọn thời điểm chuyển khi người học đã đồng bộ các thiết bị đang chỉnh sửa. Chạy supabase/vocab-rollout-preflight.sql, rồi áp dụng supabase/20261204_vocabulary.sql và supabase/20261204_vocabulary_rollout.sql theo thứ tự, mỗi file schema **một lần**. Khi cả hai schema sẵn sàng, mới gộp nhánh đã duyệt vào main để deploy frontend. Việc chép theo tài khoản có thể chạy lại. Tài khoản có khóa words dùng kho cũ đến khi chuyển thành công. Frontend mới tự khởi tạo kho bảng cho tài khoản chưa có khóa words.
+3. Chuyển thử một tài khoản sau khi frontend mới đã chạy. Thay ACCOUNT_UUID bằng UUID lấy từ Supabase Authentication. Chạy báo cáo chỉ đọc và xem trước phương án gộp nếu có thẻ trùng. Quy trình có hướng dẫn staging, xuất bản sao trước khi gộp và checklist Data API. [Hướng dẫn chuẩn bị rollout](VOCAB-ROLLOUT.md)
+
+Hàm chuyển khóa theo tài khoản và hàng tiến độ, dùng lại id thẻ, tạo bộ theo topic hoặc dùng **Chưa phân loại**, rồi đối chiếu checksum các trường và số bản ghi trước khi bật cờ.
 
 ~~~sql
 select public.dicta_vocab_migrate('ACCOUNT_UUID'::uuid);
@@ -67,7 +69,7 @@ join public.dicta_online_state s using (user_id)
 where m.user_id = 'ACCOUNT_UUID'::uuid;
 ~~~
 
-Kiểm tra các cột đếm trước khi thêm/xóa thẻ thử. Nếu trùng id, trùng danh tính thẻ, vượt giới hạn hoặc hỏng cấu trúc thì hàm rollback cho riêng tài khoản đó. Đối chiếu bản sao lưu và xử lý dữ liệu nguồn trước khi thử lại. Chuyển các tài khoản còn lại theo đợt sau khi thử đạt.
+Kiểm tra các cột đếm trước khi thêm/xóa thẻ thử. Nếu trùng id, trùng danh tính thẻ, vượt giới hạn hoặc hỏng cấu trúc thì hàm rollback cho riêng tài khoản đó. Tài khoản có nhóm trùng có thể dùng phương án gộp đã kiểm tra và được xác nhận. Bản nguồn cũ vẫn đủ để đối chiếu. Chuyển các tài khoản còn lại theo đợt sau khi thử đạt.
 
 ~~~sql
 select s.user_id
@@ -80,7 +82,7 @@ where s.value ? 'words' and m.user_id is null;
 
 ## Quay lại
 
-Đồng bộ thiết bị có thể truy cập, sau đó sao lưu các bảng từ vựng và biên nhận mới. Tắt cờ theo tài khoản trong một giao dịch.
+Đồng bộ thiết bị có thể truy cập. Vào **Cài đặt → Xuất sao lưu từ vựng JSON** hoặc dùng lệnh export trong hướng dẫn rollout. JSON chứa thẻ, bộ, liên kết, lịch và bản nguồn từ vựng. Nếu cần giữ biên nhận đồng bộ, sao lưu bảng đó với database dump. Sau khi kiểm tra file, tắt cờ theo tài khoản trong một giao dịch.
 
 ~~~sql
 begin;

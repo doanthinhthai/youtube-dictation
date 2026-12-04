@@ -7,6 +7,7 @@ import { showLessonForm } from './lesson-form.js';
 import { showTimingEditor } from './lesson-timing.js';
 import { createYouTubeMedia } from './youtube-player.js';
 import { scoreWholeInBackground } from './whole-score.js';
+import { requireVocabularyBackup } from './vocabulary-backup.js';
 
 const app = document.querySelector('#app');
 const auth = await connectAccount(projectUrl, publishableKey);
@@ -247,6 +248,18 @@ async function prepareMedia(lesson) {
 globalThis.dictaOnline = {
   api, accountPanel, showAccount: () => auth.show(), prepareMedia, recordState, bannerHTML,
   recordVocabulary, vocabularyStatus: account.vocabularyStatus, rejectedVocabulary: account.rejectedVocabulary,
+  canExportVocabulary: () => Boolean(session),
+  async exportVocabulary() {
+    const owner = session?.user.id;
+    if (!owner) throw new Error('Hãy đăng nhập để xuất bản sao từ vựng.');
+    const result = await client.rpc('dicta_vocab_export').abortSignal(AbortSignal.timeout(30000));
+    if (session?.user.id !== owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
+    if (result.error?.code === 'PGRST202') {
+      throw new Error('Cơ sở dữ liệu chưa có chức năng xuất bản sao từ vựng.');
+    }
+    const backup = requireVocabularyBackup(requireData(result), owner);
+    return { backup, hasLocalChanges: account.hasPending() || account.rejectedVocabulary().length > 0 };
+  },
   isWholeLesson,
   scoreWhole: scoreWholeInBackground,
   mountYouTube,

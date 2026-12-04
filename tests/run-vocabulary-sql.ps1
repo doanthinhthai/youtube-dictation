@@ -8,14 +8,17 @@ $repo = Split-Path -Parent $PSScriptRoot
 $password = [guid]::NewGuid().ToString('N')
 $sqlFiles = @(
     'tests/sql/local-bootstrap.sql',
+    'supabase/vocab-rollout-preflight.sql',
     'supabase/online.sql',
     'supabase/auth.sql',
     'supabase/20261125_progress.sql',
     'supabase/20261125_private_lessons.sql',
     'supabase/20261204_vocabulary.sql',
+    'supabase/20261204_vocabulary_rollout.sql',
     'tests/sql/progress.sql',
     'tests/sql/private-lessons.sql',
-    'tests/sql/vocabulary.sql'
+    'tests/sql/vocabulary.sql',
+    'tests/sql/vocabulary-rollout.sql'
 )
 
 docker run --pull=never --detach --rm --name $container --network none -e "POSTGRES_PASSWORD=$password" $Image | Out-Null
