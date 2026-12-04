@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Image = 'postgres:18.6')
+param([string]$Image = 'postgres:18.6', [switch]$Benchmark)
 
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [System.Text.Encoding]::UTF8
@@ -15,11 +15,14 @@ $sqlFiles = @(
     'supabase/20261125_private_lessons.sql',
     'supabase/20261204_vocabulary.sql',
     'supabase/20261204_vocabulary_rollout.sql',
+    'supabase/20261204_vocabulary_library.sql',
     'tests/sql/progress.sql',
     'tests/sql/private-lessons.sql',
     'tests/sql/vocabulary.sql',
-    'tests/sql/vocabulary-rollout.sql'
+    'tests/sql/vocabulary-rollout.sql',
+    'tests/sql/vocabulary-library.sql'
 )
+if ($Benchmark) { $sqlFiles += 'tests/sql/vocabulary-library-benchmark.sql' }
 
 docker run --pull=never --detach --rm --name $container --network none -e "POSTGRES_PASSWORD=$password" $Image | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Không mở được Docker hoặc image PostgreSQL chưa có sẵn.' }

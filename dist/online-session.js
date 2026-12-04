@@ -32,7 +32,8 @@ async function sendAll(changes, send) {
 }
 
 export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
-  readSamples, readPrivateLessons, readRemoteState, sendChanges, readVocabulary, sendVocabulary }) {
+  readSamples, readPrivateLessons, readRemoteState, sendChanges, readVocabulary, sendVocabulary,
+  vocabularyCache, onVocabularyCacheChange = () => {} }) {
   const slotKey = 'dicta:online:tab';
   const slot = tabStorage.getItem(slotKey) || crypto.randomUUID();
   try { tabStorage.setItem(slotKey, slot); } catch { /* Reading can still work when writes are blocked. */ }
@@ -45,7 +46,9 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
   let vocabularyBaseline = [];
   let serverWords = [];
   let mode = 'legacy';
+  let pagedVocabulary = false;
   let vocabularyState = 'ready';
+  let cacheUnavailable = false;
   let progressSave = '';
   let vocabSave = '';
   let vocabMessage = '';
@@ -59,17 +62,58 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
     } catch { /* Keep the previous copy if transfer failed. */ }
   }
 
-  function cache(owner, state) {
-    try { accountStorage.setItem(cacheKey(owner), JSON.stringify(state)); } catch { /* Operations have their own durable keys. */ }
+  function storedState(owner) {
+    const saved = json(accountStorage, cacheKey(owner));
+    return saved?.mode ? saved : saved ? { mode: 'legacy', state: saved } : null;
   }
-  function cacheWords(owner) {
+
+  function cache(owner, storageMode, state) {
+    const saved = storedState(owner);
+    const oldWords = saved?.mode === storageMode ? saved.state?.words : undefined;
+    const progress = stateWithoutWords(state);
+    if (oldWords) progress.words = oldWords;
     try {
-      const data = JSON.stringify(serverWords);
-      if (data.length > 750000) accountStorage.removeItem(wordsKey(owner));
-      else accountStorage.setItem(wordsKey(owner), data);
-    } catch {
-      try { accountStorage.removeItem(wordsKey(owner)); } catch { /* Storage can be disabled. */ }
+      accountStorage.setItem(cacheKey(owner), JSON.stringify({ mode: storageMode, paged: pagedVocabulary, state: progress }));
+    } catch { /* Operations have their own durable keys. */ }
+  }
+
+  function setCacheUnavailable(owner, value) {
+    if (getAccountId() === owner && cacheUnavailable !== value) {
+      cacheUnavailable = value;
+      onVocabularyCacheChange();
     }
+  }
+
+  async function saveWordCache(owner, storageMode, words) {
+    if (!vocabularyCache) return;
+    try {
+      await vocabularyCache.write(owner, storageMode, words);
+    } catch {
+      setCacheUnavailable(owner, true);
+      return;
+    }
+    setCacheUnavailable(owner, false);
+    try {
+      if (storageMode === 'rows') accountStorage.removeItem(wordsKey(owner));
+      const saved = storedState(owner);
+      if (saved?.mode === storageMode && saved.state?.words) {
+        accountStorage.setItem(cacheKey(owner), JSON.stringify({ ...saved, state: stateWithoutWords(saved.state) }));
+      }
+    } catch { /* An older cache can be left in place if storage is unavailable. */ }
+  }
+
+  async function readWordCache(owner, storageMode, prior) {
+    const old = storageMode === 'rows' ? json(accountStorage, wordsKey(owner)) : prior?.state?.words;
+    if (!vocabularyCache) return old;
+    try {
+      const words = await vocabularyCache.read(owner, storageMode);
+      setCacheUnavailable(owner, false);
+      if (Array.isArray(words)) return words;
+      if (Array.isArray(old)) void saveWordCache(owner, storageMode, old);
+    } catch {
+      setCacheUnavailable(owner, true);
+    }
+    return old;
   }
   function hasGuestDraft() {
     const guest = json(tabStorage, guestKey, {});
@@ -93,7 +137,8 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
         id: op.id, at: op.at, kind: 'word', key: [op.cardId], value: { ...op.value, id: op.cardId },
       })),owner);
       if (mode !== 'rows') return [];
-      const receipts = await sendVocabulary(batch,owner);
+      const changes = pagedVocabulary ? batch.map(op => ({ ...op, preserveSchedule: true })) : batch;
+      const receipts = await sendVocabulary(changes,owner);
       if (receipts.some(item => !['saved','existing'].includes(item.status))) {
         vocabMessage = 'Một thẻ khách trùng hoặc không hợp lệ. Bản từ vựng khách vẫn được giữ để bạn kiểm tra.';
         vocabSave = 'failed';
@@ -115,8 +160,7 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
       if (ownerId) {
         const saved = mode === 'legacy' ? state : stateWithoutWords(state);
         queue.recordChanges(ownerId, diffProgress(baseline, saved));
-        if (mode === 'rows') cache(ownerId, { mode, state: saved });
-        else if (mode === 'legacy' && vocabularyState !== 'error') cache(ownerId,saved);
+        if (mode === 'rows' || (mode === 'legacy' && vocabularyState !== 'error')) cache(ownerId, mode, saved);
         baseline = structuredClone(saved);
         if (queue.pending(ownerId).some(acceptsProgress)) progressSave = 'pending';
       } else {
@@ -144,9 +188,12 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
       vocabularyBaseline = state.words ?? [];
     },
     vocabularyStatus: () => vocabularyState,
+    vocabularyCacheUnavailable: () => cacheUnavailable,
     saveStatus: () => progressSave === 'failed' || vocabSave === 'failed' ? 'failed' : vocabSave || progressSave,
     vocabularyNotice: () => vocabMessage,
     vocabularyMode: () => mode,
+    usesPagedVocabulary: () => pagedVocabulary,
+    pendingVocabulary: () => ownerId && ownSession(ownerId) && mode === 'rows' ? vocab.pending(ownerId) : [],
     rejectedVocabulary() {
       if (!ownerId) return [];
       const legacy = queue.pending(ownerId).filter(change => mode !== 'legacy' && change.kind === 'word');
@@ -159,34 +206,55 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
     },
     async loadOnlineSession() {
       const owner = getAccountId();
+      if (owner !== ownerId) {
+        mode = 'legacy';
+        pagedVocabulary = false;
+        serverWords = [];
+        vocabularyBaseline = [];
+        vocabularyState = 'ready';
+        cacheUnavailable = false;
+        progressSave = vocabSave = vocabMessage = '';
+      }
       ownerId = owner;
       const samples = readSamples();
       if (!owner) return { status: 'ready', library: await samples, state: json(tabStorage, guestKey, {}) };
       const [lessons, remote] = await Promise.allSettled([readPrivateLessons(owner), readRemoteState(owner)]);
       if (!ownSession(owner)) throw new Error('Phiên đăng nhập vừa thay đổi. Hãy tải lại trang.');
-      const info = remote.status === 'fulfilled' ? remote.value : json(accountStorage, cacheKey(owner));
+      const cached = storedState(owner);
+      const info = remote.status === 'fulfilled' ? remote.value : cached;
       mode = info?.mode ?? 'legacy';
+      pagedVocabulary = mode === 'rows' && info?.paged === true;
       const stored = info?.mode ? info.state : info;
-      const next = applyProgress(stored ?? {}, queue.pending(owner).filter(acceptsProgress), { includeCounters: false });
       vocabularyState = info ? 'ready' : 'error';
-      if (mode === 'rows') {
-        const persisted = json(accountStorage, wordsKey(owner));
+      let words = stored?.words;
+      if (pagedVocabulary) {
+        words = applyVocabulary([], vocab.pending(owner));
+        if (remote.status !== 'fulfilled') vocabularyState = 'cached';
+      } else if (mode === 'rows') {
         try {
           if (remote.status !== 'fulfilled') throw remote.reason;
           serverWords = await readVocabulary(owner);
           if (!ownSession(owner)) throw new Error('Phiên đăng nhập vừa thay đổi.');
-          cacheWords(owner);
+          void saveWordCache(owner, mode, serverWords);
         } catch {
+          if (!ownSession(owner)) throw new Error('Phiên đăng nhập vừa thay đổi.');
+          const persisted = await readWordCache(owner, mode, cached);
           serverWords = persisted ?? [];
           vocabularyState = persisted ? 'cached' : 'error';
         }
-        next.words = applyVocabulary(serverWords, vocab.pending(owner));
-      } else if (mode === 'rollback') vocabularyState = 'rollback';
-      else if (remote.status !== 'fulfilled' && info) vocabularyState = 'cached';
-
-      if (remote.status === 'fulfilled') {
-        cache(owner, mode === 'legacy' ? next : { mode, state: mode === 'rows' ? stateWithoutWords(next) : next });
+        words = applyVocabulary(serverWords, vocab.pending(owner));
+      } else if (remote.status === 'fulfilled') {
+        void saveWordCache(owner, mode, words ?? []);
+        if (mode === 'rollback') vocabularyState = 'rollback';
+      } else {
+        words = await readWordCache(owner, mode, cached);
+        vocabularyState = words ? (mode === 'rollback' ? 'rollback' : 'cached') : 'error';
       }
+      if (!ownSession(owner)) throw new Error('Phiên đăng nhập vừa thay đổi. Hãy tải lại trang.');
+      const data = words ? { ...stored, words } : (stored ?? {});
+      const next = applyProgress(data, queue.pending(owner).filter(acceptsProgress), { includeCounters: false });
+
+      if (remote.status === 'fulfilled') cache(owner, mode, next);
       if (this.rejectedVocabulary().length) {
         vocabSave = 'failed';
         vocabMessage = 'Có thay đổi từ vựng chưa đồng bộ. Tải bản nháp để xem lại.';
@@ -199,6 +267,16 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
       };
     },
     recordState: saveLocalState,
+    recordVocabularyOperations(operations) {
+      if (!ownerId || !ownSession(ownerId) || !pagedVocabulary) throw new Error('Kho từ vựng mới chưa sẵn sàng.');
+      try {
+        vocab.record(ownerId, operations);
+        vocabSave = 'pending';
+      } catch (error) {
+        vocabSave = 'failed';
+        throw error;
+      }
+    },
     recordVocabulary(state) {
       if (vocabularyState === 'error') throw new Error('Chưa tải được từ vựng. Hãy thử lại trước khi sửa.');
       if (mode === 'rollback') throw new Error('Sổ tay đang mở ở chế độ chỉ đọc.');
@@ -211,6 +289,7 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
           return vocabularyBaseline;
         }
         saveLocalState(state);
+        if (ownerId) void saveWordCache(ownerId, mode, state.words);
         vocabSave = ownerId ? 'pending' : 'local';
         return state.words;
       } catch (error) {
@@ -249,8 +328,8 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
               return ownSession(owner) ? result : [];
             }, saved => {
               serverWords = applyVocabulary(serverWords,saved);
-              cacheWords(owner);
-            });
+              if (!pagedVocabulary) void saveWordCache(owner, mode, serverWords);
+            }, { maxItems: pagedVocabulary ? 200 : 25 });
           }
           const imported = await flushImport(owner);
           vocabOK = vocabOK && imported;

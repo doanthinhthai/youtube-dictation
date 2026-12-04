@@ -19,6 +19,22 @@ const grade = { progress: { sample: { index: 0, answers: { 0: {
   text: 'hello', checkedText: 'hello', score: 100, checks: 1, gradedAt: 100,
 } } } } };
 
+test('signing out of a paged library returns to the guest notebook and keeps the prior account queue', async () => {
+  const f = fixture({ readRemoteState: async () => ({ mode: 'rows', paged: true, state: {} }) });
+  await f.session.loadOnlineSession();
+  f.session.recordVocabularyOperations([{ id: 'op-1', kind: 'create', cardId: 'account-card', value: { word: 'private' } }]);
+  assert.equal(f.session.usesPagedVocabulary(), true);
+  f.setAccount(null);
+  assert.deepEqual((await f.session.loadOnlineSession()).state, {});
+  assert.equal(f.session.usesPagedVocabulary(), false);
+  assert.deepEqual(f.session.pendingVocabulary(), []);
+  f.session.recordVocabulary({ words: [guestWord] });
+  assert.deepEqual((await f.session.loadOnlineSession()).state.words, [guestWord]);
+  f.setAccount('a');
+  await f.session.loadOnlineSession();
+  assert.deepEqual(f.session.pendingVocabulary().map(op => op.id), ['op-1']);
+});
+
 function fixture(overrides = {}) {
   let account = 'a';
   const tabStorage = storage();
@@ -227,4 +243,49 @@ test('normalized guest writes reuse client card IDs and retain both parts on a p
   assert.equal(listening.size,4);
   assert.equal([...listening.values()].find(change => change.kind === 'day').value.seconds,30);
   assert.deepEqual([...cards.entries()], [[guestWord.id,guestWord]]);
+});
+
+test('the prior localStorage snapshot moves to IndexedDB while unsent changes stay in the account queue', async () => {
+  let online = true;
+  const snapshots = new Map();
+  const vocabularyCache = {
+    async write(owner, mode, words) { snapshots.set(owner + ':' + mode, structuredClone(words)); },
+    async read(owner, mode) { return snapshots.get(owner + ':' + mode); },
+  };
+  const original = { ...guestWord, contentVersion: 1, scheduleVersion: 1 };
+  const f = fixture({
+    vocabularyCache,
+    readRemoteState: async () => { if (online) return { mode: 'rows', state: {} }; throw new Error('offline'); },
+    readVocabulary: async () => [original],
+  });
+  const key = 'dicta:online:vocab-cache:a';
+  f.options.accountStorage.setItem(key, JSON.stringify([original]));
+  const { state } = await f.session.loadOnlineSession();
+  f.session.setBaseline(state);
+  f.session.recordVocabulary({ ...state, words: [{ ...original, note: 'Bản nháp' }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.options.accountStorage.getItem(key), null);
+  assert.deepEqual(snapshots.get('a:rows'), [original]);
+  online = false;
+  const reopened = createOnlineSession(f.options);
+  assert.equal((await reopened.loadOnlineSession()).state.words[0].note, 'Bản nháp');
+  assert.equal(reopened.hasPending(), true);
+});
+
+test('IndexedDB write failure leaves the cloud result usable and retains the prior local snapshot', async () => {
+  const word = { ...guestWord, contentVersion: 1, scheduleVersion: 1 };
+  const f = fixture({
+    vocabularyCache: {
+      async write() { throw new Error('QuotaExceededError'); },
+      async read() { throw new Error('blocked'); },
+    },
+    readRemoteState: async () => ({ mode: 'rows', state: {} }),
+    readVocabulary: async () => [word],
+  });
+  const key = 'dicta:online:vocab-cache:a';
+  f.options.accountStorage.setItem(key, JSON.stringify([word]));
+  assert.deepEqual((await f.session.loadOnlineSession()).state.words, [word]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.session.vocabularyCacheUnavailable(), true);
+  assert.ok(f.options.accountStorage.getItem(key));
 });

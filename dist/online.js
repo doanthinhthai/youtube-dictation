@@ -8,6 +8,8 @@ import { showTimingEditor } from './lesson-timing.js';
 import { createYouTubeMedia } from './youtube-player.js';
 import { scoreWholeInBackground } from './whole-score.js';
 import { requireVocabularyBackup } from './vocabulary-backup.js';
+import { createVocabularyCache } from './vocabulary-cache.js';
+import { createLibraryAccess, libraryFromBackup } from './vocabulary-library.js';
 
 const app = document.querySelector('#app');
 const auth = await connectAccount(projectUrl, publishableKey);
@@ -70,13 +72,47 @@ function usableStorage(key) {
   }
 }
 
+const vocabularyCache = createVocabularyCache((() => {
+  try { return window.indexedDB; } catch { return undefined; }
+})());
+let libraryCacheUnavailable = false;
+const receiptListeners = new Map();
+
+async function vocabularyRpc(name, parameters = {}, { signal, timeout = 10000 } = {}) {
+  const owner = session?.user.id;
+  if (!owner) throw new Error('Hãy đăng nhập để dùng kho từ vựng.');
+  const deadline = AbortSignal.timeout(timeout);
+  const abort = signal && AbortSignal.any ? AbortSignal.any([signal, deadline]) : signal ?? deadline;
+  const result = await client.rpc(name, parameters).abortSignal(abort);
+  if (session?.user.id !== owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
+  return requireData(result);
+}
+
+const vocabularyLibrary = createLibraryAccess({
+  getOwner: () => session?.user.id,
+  rpc: vocabularyRpc,
+  cache: vocabularyCache,
+  pendingOperations: owner => session?.user.id === owner ? account.pendingVocabulary() : [],
+  onCacheFailure: () => {
+    libraryCacheUnavailable = true;
+    renderStatus();
+  },
+});
+
 const account = createOnlineSession({
   accountStorage: usableStorage('localStorage'), tabStorage: usableStorage('sessionStorage'),
+  vocabularyCache,
+  onVocabularyCacheChange: () => renderStatus(),
   getAccountId: () => session?.user.id ?? null,
   readSamples: () => samples, readPrivateLessons,
   readRemoteState: async owner => {
     const result = await client.rpc('dicta_vocab_state').abortSignal(AbortSignal.timeout(9000));
-    if (result.error?.code !== 'PGRST202') return requireData(result);
+    if (session?.user.id !== owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
+    if (result.error?.code !== 'PGRST202') {
+      const data = requireData(result);
+      if (data?.mode === 'rows') return { ...data, paged: await vocabularyLibrary.detect(owner) };
+      return data;
+    }
     return requireData(await client.from('dicta_online_state').select('value')
       .eq('user_id', owner).abortSignal(AbortSignal.timeout(7000)).maybeSingle())?.value || {};
   },
@@ -94,8 +130,11 @@ const account = createOnlineSession({
   },
   sendVocabulary: async (changes, owner) => {
     if (owner !== session?.user.id) return [];
-    return requireData(await client.rpc('dicta_vocab_apply', { p_ops: changes })
-      .abortSignal(AbortSignal.timeout(10000)));
+    const name = account.usesPagedVocabulary() ? 'dicta_vocab_library_apply' : 'dicta_vocab_apply';
+    const receipts = await vocabularyRpc(name, { p_ops: changes });
+    if (name === 'dicta_vocab_library_apply') await vocabularyLibrary.acknowledge(owner, changes, receipts);
+    for (const receipt of receipts) for (const callback of receiptListeners.get(receipt.id) ?? []) callback(receipt);
+    return receipts;
   },
   sendChanges: async (changes, owner) => {
     if (owner !== session?.user.id) return [];
@@ -126,11 +165,13 @@ function bannerHTML() {
     ? ' <button class="text-btn" data-action="export-vocab-drafts">Tải bản nháp</button> <button class="text-btn" data-action="retry-online">Tải dữ liệu mới nhất</button>' : '';
   const status = save || message || recovery
     ? '<div class="notice" role="status">' + escapeHTML([save, message].filter(Boolean).join(' ')) + recovery + '</div>' : '';
+  const cacheNotice = account.vocabularyCacheUnavailable() || libraryCacheUnavailable
+    ? '<p class="notice" role="status">Bộ nhớ từ vựng ngoại tuyến đang không khả dụng. Khi có mạng, bạn vẫn có thể tải từ vựng từ máy chủ.</p>' : '';
   const guest = session && account.shouldOfferGuestImport()
     ? '<div class="notice"><p>Bạn muốn nhập từ vựng và tiến độ nghe trong tab này vào tài khoản?</p><button class="btn secondary" data-action="import-guest">Nhập dữ liệu</button> <button class="text-btn" data-action="decline-guest">Bỏ qua</button></div>'
     : !session && account.hasGuestProgress()
       ? '<div class="notice"><p>Đăng nhập để giữ từ vựng và tiến độ nghe trong tài khoản của bạn.</p><button class="btn secondary" data-action="online-account">Đăng nhập</button></div>' : '';
-  return sync + status + guest;
+  return sync + status + cacheNotice + guest;
 }
 
 function renderStatus() {
@@ -168,6 +209,57 @@ function recordVocabulary(state) {
     }
     return words;
   } finally { renderStatus(); }
+}
+
+async function commitVocabulary(operations) {
+  if (!operations.length) return [];
+  const seen = new Map();
+  const receive = receipt => seen.set(receipt.id, receipt);
+  for (const { id } of operations) {
+    if (!receiptListeners.has(id)) receiptListeners.set(id, new Set());
+    receiptListeners.get(id).add(receive);
+  }
+  try {
+    account.recordVocabularyOperations(operations);
+    renderStatus();
+    if (navigator.onLine !== false) {
+      await flush();
+      if (!seen.size && account.hasPending()) await flush();
+    }
+    const rejected = new Map(account.rejectedVocabulary().filter(op => op.failure).map(op => [op.id, op.failure]));
+    return operations.map(op => seen.get(op.id) ?? {
+      id: op.id, cardId: op.cardId, status: rejected.get(op.id) ?? 'queued', version: (op.version ?? 0) + 1,
+    });
+  } finally {
+    for (const { id } of operations) {
+      const listeners = receiptListeners.get(id);
+      listeners?.delete(receive);
+      if (!listeners?.size) receiptListeners.delete(id);
+    }
+  }
+}
+
+async function exportVocabulary() {
+  const owner = session?.user.id;
+  if (!owner) throw new Error('Hãy đăng nhập để xuất bản sao từ vựng.');
+  try {
+    const backup = requireVocabularyBackup(await vocabularyRpc('dicta_vocab_export', {}, { timeout: 30000 }), owner);
+    return { backup, hasLocalChanges: account.hasPending() || account.rejectedVocabulary().length > 0 };
+  } catch (error) {
+    if (error.code === 'PGRST202') throw new Error('Cơ sở dữ liệu chưa có chức năng xuất bản sao từ vựng.');
+    throw error;
+  }
+}
+
+async function readLibraryReview(deckId) {
+  try {
+    const data = libraryFromBackup((await exportVocabulary()).backup);
+    return { words: data.cards.filter(card => !deckId || card.deckIds.includes(deckId)), offline: false };
+  } catch (error) {
+    const saved = await vocabularyLibrary.offlineCards();
+    if (!saved.length) throw error;
+    return { words: saved.filter(card => !deckId || card.deckIds?.includes(deckId)), offline: true };
+  }
 }
 
 async function privateRequest(route, method, body, mime = 'application/json', signal) {
@@ -248,18 +340,13 @@ async function prepareMedia(lesson) {
 globalThis.dictaOnline = {
   api, accountPanel, showAccount: () => auth.show(), prepareMedia, recordState, bannerHTML,
   recordVocabulary, vocabularyStatus: account.vocabularyStatus, rejectedVocabulary: account.rejectedVocabulary,
+  usesPagedVocabulary: account.usesPagedVocabulary,
+  libraryOwner: () => session?.user.id,
+  vocabularyLibrary,
+  commitVocabulary,
+  readLibraryReview,
   canExportVocabulary: () => Boolean(session),
-  async exportVocabulary() {
-    const owner = session?.user.id;
-    if (!owner) throw new Error('Hãy đăng nhập để xuất bản sao từ vựng.');
-    const result = await client.rpc('dicta_vocab_export').abortSignal(AbortSignal.timeout(30000));
-    if (session?.user.id !== owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
-    if (result.error?.code === 'PGRST202') {
-      throw new Error('Cơ sở dữ liệu chưa có chức năng xuất bản sao từ vựng.');
-    }
-    const backup = requireVocabularyBackup(requireData(result), owner);
-    return { backup, hasLocalChanges: account.hasPending() || account.rejectedVocabulary().length > 0 };
-  },
+  exportVocabulary,
   isWholeLesson,
   scoreWhole: scoreWholeInBackground,
   mountYouTube,

@@ -6,6 +6,7 @@ import {languageHTML,shortcutHTML,playbackForm} from './learning-ui.js';
 import { gradeLevelReview, newDeckWords, parseWordDetails, reviewQueue, spellingMatches, toeicDecks, vocabularyIdentity, wordDetails, wordKey, wordLevel } from './vocabulary.js';
 import { notebookEntries, vocabularyDetailRow, vocabularyForm, vocabularyLevelCard, vocabularyPage, vocabularyStudyCard, vocabularySummary } from './vocabulary-ui.js';
 import { setDeleted, visibleVocabulary } from './vocabulary-sync.js';
+import { libraryFromBackup, savedLibraryOperation } from './vocabulary-library.js';
 const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
 const paths={wave:'M3 10v4m4-8v12m5-16v20m5-17v14m4-10v6',home:'m3 10 9-7 9 7v10H3zm6 10v-7h6v7',library:'M4 4h5v16H4zm8 0h4v16h-4zm6 1 3-1 4 15-3 1',play:'m8 5 11 7-11 7Z',pause:'M7 5h3v14H7zm7 0h3v14h-3',back:'m14 6-6 6 6 6',next:'m10 6 6 6-6 6',repeat:'M18 3l3 3-3 3M3 11V9a3 3 0 0 1 3-3h15M6 21l-3-3 3-3m15-2v2a3 3 0 0 1-3 3H3',book:'M12 5c-4-3-8-1-9 0v15c3-2 6-2 9 0 3-2 6-2 9 0V5c-3-2-6-2-9 0Zm0 0v15',chart:'M4 20V11m7 9V4m7 16v-7M2 21h20',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6 2 3 3-1 1 3 3 2-1 3 1 3-3 2-1 3-3-1-2 3-2-3-3 1-1-3-3-2 1-3-1-3 3-2 1-3 3 1Z',plus:'M12 5v14M5 12h14',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 6 6',upload:'M12 16V3m-5 5 5-5 5 5M3 14v7h18v-7',mic:'M9 4a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2m-7 9v4m-4 0h8',link:'m9 15 6-6M8 17l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2-1 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',check:'m5 12 4 4L20 5',close:'m6 6 12 12M6 18 18 6',clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4v6l4 2',target:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',flame:'M12 2c1 6 7 7 7 13a7 7 0 0 1-14 0c0-3 1-5 4-8 0 4 2 5 3 5 2-2 1-6 0-10Z',help:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM9 8a3 3 0 0 1 6 0c0 3-3 2-3 5m0 3v1',download:'M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',edit:'m15 4 5 5M4 16 16 4a3 3 0 0 1 4 4L8 20l-5 1Z',menu:'M4 6h16M4 12h16M4 18h16',headphones:'M4 14v-3a8 8 0 0 1 16 0v3M4 13H2v7h5v-7Zm16 0h2v7h-5v-7Z',building:'M4 21V6h11v15m0-11h5v11M8 9h3m-3 4h3m-3 4h3M2 21h20',plane:'m2 13 8-2V4l2-2 2 2v7l8 2v3l-8-1v5l3 2H7l3-2v-5l-8 1Z',case:'M3 7h18v13H3Zm5 0V3h8v4M3 11c6 4 12 4 18 0m-9 0v4',hotel:'M3 21V3h18v18M8 7h2m4 0h2M8 11h2m4 0h2M9 21v-5h6v5',box:'m3 7 9-5 9 5v12l-9 4-9-4Zm0 0 9 5 9-5m-9 5v11M7 5l10 5',users:'M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-7 16v-3c0-6 14-6 14 0v3m1-16a3 3 0 0 1 0 6m2 3c3 0 3 4 3 7',leaf:'M20 3C6 1 1 8 6 15c7 6 15-1 14-12ZM3 21 17 7',food:'M4 3v7h6V3M7 3v19m10-19c-4 6-4 10 1 10m0-10v19',wallet:'M3 6h17v15H3Zm0 0V3h15v3m-3 6h7v5h-7Z',store:'M3 10h18l-2-7H5ZM4 10v11h16V10M9 21v-7h6v7',speaker:'m3 9 10-5v16L3 15Zm10-5v16m4-12c3 2 3 6 0 8m3-11c5 4 5 10 0 14'};
 const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]||paths.wave}"/></svg>`;
@@ -32,6 +33,7 @@ const online=globalThis.dictaOnline;
 let embeddedMedia = null;
 const playbackMedia = () => embeddedMedia || $('#media');
 let lessonSelection=0;
+let vocabularyLibraryMount;
 const dialog=$('#modal');let lastFocus=null;
 function storeDraft(value){try{if(value)localStorage.setItem('dicta-draft',JSON.stringify(value));else localStorage.removeItem('dicta-draft');}catch{}}
 function pendingJob(value){try{if(value)localStorage.setItem('dicta-pending',JSON.stringify(value));else localStorage.removeItem('dicta-pending');}catch{}}
@@ -141,6 +143,8 @@ function today(){return state.days[dayKey()]??={seconds:0,checks:0};}
 function streak(){let n=0,date=new Date();if(!(state.days[dayKey(date)]?.seconds))date.setDate(date.getDate()-1);for(let i=0;i<365;i++){if(!(state.days[dayKey(date)]?.seconds))break;n++;date.setDate(date.getDate()-1);}return n;}
 
 function shell(content) {
+  vocabularyLibraryMount?.destroy();
+  vocabularyLibraryMount = null;
   embeddedMedia?.destroy();
   embeddedMedia = null;
   const labels = {
@@ -351,7 +355,35 @@ function reviewHard(){const ids=current.segments.map((_,i)=>i).filter(i=>{const 
 const vocabularyFilters = { tab: 'notebook', query: '', type: 'all', openDeck: 'office', limit: 80 };
 let vocabularySession = null;
 
+function scopedLibraryActions(owner) {
+  const guard = action => (...args) => {
+    if (!owner || online.libraryOwner() !== owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
+    return action(...args);
+  };
+  const { readContext, readPage, findDuplicates, readCard } = online.vocabularyLibrary;
+  return {
+    readContext: guard(readContext), readPage: guard(readPage), findDuplicates: guard(findDuplicates),
+    readCard: guard(readCard), commit: guard(online.commitVocabulary),
+  };
+}
+
 function wordsView() {
+  if (online?.usesPagedVocabulary()) {
+    shell('<section id="vocabulary-library-host"><p role="status">Đang mở bộ từ…</p></section>');
+    const host = $('#vocabulary-library-host');
+    const owner = online.libraryOwner();
+    void import('./vocabulary-library-ui.js').then(({ mountVocabularyLibrary }) => {
+      if (!host.isConnected || online.libraryOwner() !== owner) return;
+      vocabularyLibraryMount = mountVocabularyLibrary(host, {
+        ...scopedLibraryActions(owner),
+        openImport: options => openVocabularyBulk(options),
+        openTemplates: options => openVocabularyBulk({ ...options, starter: true }),
+        exportLibrary,
+        openReview: openLibraryReview,
+      });
+    }).catch(error => { if (host.isConnected) host.textContent = error.message; });
+    return;
+  }
   const status = online?.vocabularyStatus();
   if (status === 'error') {
     shell('<div class="empty vocab-empty" role="status"><h1>Chưa tải được từ vựng</h1><p>Hãy kiểm tra kết nối và thử tải lại sổ tay.</p><button class="btn primary" data-action="retry-online">Thử lại</button></div>');
@@ -359,6 +391,46 @@ function wordsView() {
   }
   const notice = status === 'rollback' ? '<p class="notice">Sổ tay đang hiển thị bản sao chỉ đọc.</p>' : '';
   shell(notice + vocabularyPage(visibleVocabulary(state.words), vocabularyFilters, icon));
+  if (online && !online.libraryOwner()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn secondary';
+    button.textContent = 'Nhập từ vựng';
+    button.addEventListener('click', () => openVocabularyBulk().catch(error => toast(error.message, true)));
+    $('.vocab-toolbar')?.append(button);
+  }
+}
+
+async function openVocabularyBulk({ deckId = null, starter = false } = {}) {
+  const owner = online.libraryOwner();
+  const { showVocabularyBulk } = await import('./vocabulary-bulk-ui.js');
+  if (online.libraryOwner() !== owner) return;
+  showVocabularyBulk({
+    owner, services: online.vocabularyLibrary, commit: online.commitVocabulary,
+    currentOwner: online.libraryOwner,
+    deckId, starter, guestWords: () => state.words,
+    saveGuest: words => saveVocabularyWords(words),
+    signIn: () => online.showAccount(),
+    onSaved() {
+      if (vocabularyLibraryMount) vocabularyLibraryMount.refresh();
+      else if (page === 'words') wordsView();
+    },
+  });
+}
+
+async function exportLibrary({ deckId, format, includeSchedule }) {
+  try {
+    const [{ exportVocabularyJson, exportVocabularyCsv }, { backup, hasLocalChanges }] = await Promise.all([
+      import('./vocabulary-io.js'), online.exportVocabulary(),
+    ]);
+    const { cards, decks, memberships } = libraryFromBackup(backup);
+    const csv = format === 'csv';
+    const generate = csv ? exportVocabularyCsv : exportVocabularyJson;
+    download('dicta-tu-vung-' + dayKey() + (csv ? '.csv' : '.json'),
+      generate(cards, decks, memberships, { deckId, includeSchedule }),
+      csv ? 'text/csv;charset=utf-8' : 'application/json');
+    if (hasLocalChanges) toast('File chứa dữ liệu trên máy chủ. Thiết bị còn thay đổi chờ đồng bộ.');
+  } catch (error) { toast(error.message, true); }
 }
 
 function refreshNotebook() {
@@ -434,8 +506,24 @@ function wordModal(entry) {
   const segment = page === 'practice' ? current?.segments[index] : null;
   const selected = window.getSelection()?.toString().trim();
   const missing = segment && !entry ? compare(segment.text, answer().text).diff.find(item => item.type !== 'correct')?.expected : '';
+  if (online?.usesPagedVocabulary()) {
+    void openLibraryWordEditor(entry, {
+      word: selected || missing || '', context: segment?.text || '', lessonId: segment ? current?.id : undefined,
+    }).catch(error => toast(error.message, true));
+    return;
+  }
   modal(entry ? 'Sửa từ' : 'Thêm từ vào sổ tay',
     vocabularyForm(entry, { word: selected || missing || '', context: segment?.text || '' }));
+}
+
+async function openLibraryWordEditor(card, defaults) {
+  const owner = online.libraryOwner();
+  const { openLibraryCardEditor } = await import('./vocabulary-library-ui.js');
+  if (online.libraryOwner() !== owner) return;
+  return openLibraryCardEditor(document.body, {
+    ...scopedLibraryActions(owner), card, defaults,
+    onSaved: () => vocabularyLibraryMount?.refresh(),
+  });
 }
 
 function saveVocabularyEntry(form) {
@@ -501,18 +589,28 @@ function addVocabularyFromDeck(deckId, entryIndex) {
   if (similar) toast('Sổ tay có thẻ cùng cách viết với nghĩa hoặc từ loại khác.');
 }
 
-function startVocabularyReview(mode, missedIds = null) {
-  const due = reviewQueue(visibleVocabulary(state.words), mode);
-  const ids = missedIds ? due.filter(id => missedIds.includes(id)) : due;
+async function openLibraryReview({ deckId, mode }) {
+  const owner = online.libraryOwner();
+  const { words, offline } = await online.readLibraryReview(deckId);
+  if (page !== 'words' || online.libraryOwner() !== owner) return;
+  if (offline) toast('Đang ôn từ bản lưu trên thiết bị. Danh sách có thể chưa đủ.');
+  startVocabularyReview(mode, null, words);
+}
+
+function startVocabularyReview(mode, missedIds = null, libraryWords = null) {
+  const due = reviewQueue(visibleVocabulary(libraryWords ?? state.words), mode);
+  const missed = missedIds && new Set(missedIds);
+  const ids = missed ? due.filter(id => missed.has(id)) : due;
   if (!ids.length) return toast('Bạn đã ôn hết từ đến hạn.');
   vocabularyFilters.tab = 'notebook';
-  vocabularySession = { mode, ids, index: 0, correct: 0, wrong: 0, revealed: false, result: null, typed: '', prepared: false, levelResult: null, missedIds: [] };
+  vocabularySession = { mode, ids, libraryWords, owner: libraryWords && online.libraryOwner(),
+    index: 0, correct: 0, wrong: 0, revealed: false, result: null, typed: '', prepared: false, levelResult: null, missedIds: [] };
   showVocabularyReview();
 }
 
 function showVocabularyReview() {
   const session = vocabularySession;
-  const word = state.words.find(entry => entry.id === session.ids[session.index] && !entry.deletedAt);
+  const word = (session.libraryWords ?? state.words).find(entry => entry.id === session.ids[session.index] && !entry.deletedAt);
   if (!word) {
     modal('Kết quả ôn tập', vocabularySummary(session));
     $('.modal-body button')?.focus();
@@ -551,16 +649,32 @@ function gradeVocabularyWord(known, typed = '') {
   if (session.mode === 'flashcard') advanceVocabularyReview();
   else showVocabularyReview();
 }
-function submitVocabularyLevel(form) {
+async function submitVocabularyLevel(form) {
   const session = vocabularySession;
-  if (session?.mode !== 'level' || session.result !== null) return;
-  const index = state.words.findIndex(entry => entry.id === session.ids[session.index]);
-  const entry = state.words[index];
+  if (session?.mode !== 'level' || session.result !== null || session.saving) return;
+  const source = session.libraryWords ?? state.words;
+  const index = source.findIndex(entry => entry.id === session.ids[session.index]);
+  const entry = source[index];
   if (!entry) return;
   const outcome = gradeLevelReview(entry, new FormData(form).getAll('level-answer'));
   if (!outcome) return;
-  const words = state.words.map((word, position) => position === index ? outcome.word : word);
-  if (!saveVocabularyWords(words)) return;
+  if (session.libraryWords) {
+    if (online.libraryOwner() !== session.owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
+    const { level, due, lastReviewed } = outcome.word;
+    session.saving = true;
+    try {
+      const [receipt] = await online.commitVocabulary([{
+        id: crypto.randomUUID(), kind: 'schedule', cardId: entry.id, version: entry.scheduleVersion,
+        value: { level, due, lastReviewed },
+      }]);
+      if (!savedLibraryOperation(receipt)) throw new Error('Chưa lưu được lịch ôn. Hãy mở lại bộ từ để tải lịch mới nhất.');
+      outcome.word.scheduleVersion = receipt.version ?? entry.scheduleVersion + 1;
+      source[index] = outcome.word;
+    } finally {
+      session.saving = false;
+    }
+    if (vocabularySession !== session) return;
+  } else if (!saveVocabularyWords(source.map((word, position) => position === index ? outcome.word : word))) return;
   session.levelResult = { ...outcome, previousLevel: wordLevel(entry) };
   session.result = outcome.passed;
   if (outcome.passed) session.correct++;
@@ -619,6 +733,10 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
   if (btn.dataset.savePhrase) {
     const draft = { id: crypto.randomUUID(), word: btn.dataset.savePhrase, note: btn.dataset.meaning, kind: btn.dataset.kind,
       context: [...current.segments[index].text].slice(0,500).join(''), lessonId: current.id, due: dayKey(), stage: 0 };
+    if (online?.usesPagedVocabulary()) {
+      await openLibraryWordEditor(null, draft);
+      return;
+    }
     if (state.words.some(item => !item.deletedAt && vocabularyIdentity(item) === vocabularyIdentity(draft))) {
       return toast('Sổ tay đã có cụm từ với nghĩa này.');
     }
@@ -663,7 +781,7 @@ document.addEventListener('click',async event=>{const btn=event.target.closest('
   }
   if (btn.dataset.reviewMode) {
     const missed = btn.hasAttribute('data-retry-missed') ? vocabularySession?.missedIds : null;
-    startVocabularyReview(btn.dataset.reviewMode, missed);
+    startVocabularyReview(btn.dataset.reviewMode, missed, vocabularySession?.libraryWords);
     return;
   }
   if (btn.dataset.wordGrade && vocabularySession?.revealed) {
@@ -743,12 +861,12 @@ document.addEventListener('submit', event => {
     saveVocabularyEntry(event.target);
   } else if (event.target.id === 'vocab-level-form') {
     event.preventDefault();
-    submitVocabularyLevel(event.target);
+    void submitVocabularyLevel(event.target).catch(error => toast(error.message, true));
   } else if (event.target.id === 'vocab-spelling') {
     event.preventDefault();
     const session = vocabularySession;
     if (!session || session.result !== null) return;
-    const entry = state.words.find(word => word.id === session.ids[session.index]);
+    const entry = (session.libraryWords ?? state.words).find(word => word.id === session.ids[session.index]);
     const typed = $('#vocab-answer').value.trim();
     if (entry && typed) gradeVocabularyWord(spellingMatches(entry.word, typed), typed);
   }

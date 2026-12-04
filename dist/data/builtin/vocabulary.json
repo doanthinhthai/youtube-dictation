@@ -1,0 +1,685 @@
+{
+  "format": "dicta-vocabulary",
+  "version": 1,
+  "cards": [
+    {
+      "id": "builtin-hiring-1",
+      "word": "apply",
+      "note": "Nộp đơn, ứng tuyển",
+      "context": "You can apply for the position online.",
+      "kind": "word",
+      "source": "toeic",
+      "topic": "Tuyển dụng",
+      "family": [
+        {
+          "word": "application",
+          "part": "noun",
+          "note": "Đơn ứng tuyển"
+        },
+        {
+          "word": "applicant",
+          "part": "noun",
+          "note": "Ứng viên"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "I want to apply ___ the position.",
+          "answer": "for",
+          "phrase": "apply for",
+          "meaning": "Ứng tuyển một vị trí"
+        },
+        {
+          "prompt": "She decided to apply ___ the company directly. (Nộp đơn trực tiếp cho công ty)",
+          "answer": "to",
+          "phrase": "apply to",
+          "meaning": "Nộp đơn vào một tổ chức"
+        }
+      ]
+    },
+    {
+      "id": "builtin-hiring-2",
+      "word": "shortlist",
+      "note": "Danh sách ứng viên được chọn vào vòng tiếp theo",
+      "context": "The recruiter sent the shortlist to the department manager.",
+      "kind": "word",
+      "source": "toeic",
+      "topic": "Tuyển dụng",
+      "family": [
+        {
+          "word": "shortlisted",
+          "part": "adjective",
+          "note": "Được chọn vào danh sách rút gọn"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "She was shortlisted ___ the position.",
+          "answer": "for",
+          "phrase": "be shortlisted for",
+          "meaning": "Được chọn vào danh sách rút gọn cho một vị trí"
+        }
+      ]
+    },
+    {
+      "id": "builtin-hiring-3",
+      "word": "job opening",
+      "note": "Vị trí đang tuyển",
+      "context": "The company posted a job opening for a lab technician.",
+      "kind": "collocation",
+      "source": "toeic",
+      "topic": "Tuyển dụng",
+      "family": [
+        {
+          "word": "opening",
+          "part": "noun",
+          "note": "Vị trí còn trống"
+        },
+        {
+          "word": "open",
+          "part": "adjective",
+          "note": "Đang mở hoặc còn trống"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "There is a job opening ___ an accountant.",
+          "answer": "for",
+          "phrase": "a job opening for",
+          "meaning": "Một vị trí tuyển dụng dành cho một công việc cụ thể"
+        }
+      ]
+    },
+    {
+      "id": "builtin-hiring-4",
+      "word": "carry out",
+      "note": "Tiến hành, thực hiện",
+      "context": "A panel will carry out the final round of interviews.",
+      "kind": "phrasal",
+      "source": "toeic",
+      "topic": "Tuyển dụng"
+    },
+    {
+      "id": "builtin-hiring-5",
+      "word": "probationary period",
+      "note": "Thời gian thử việc",
+      "context": "The first three months are a probationary period.",
+      "kind": "phrase",
+      "source": "toeic",
+      "topic": "Tuyển dụng",
+      "family": [
+        {
+          "word": "probation",
+          "part": "noun",
+          "note": "Thời gian thử việc"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "New hires are ___ probation for three months.",
+          "answer": "on",
+          "phrase": "on probation",
+          "meaning": "Đang trong thời gian thử việc"
+        }
+      ]
+    },
+    {
+      "id": "builtin-logistics-1",
+      "word": "lead time",
+      "note": "Thời gian từ khi đặt đến khi giao hàng",
+      "context": "The new supplier offers a shorter lead time.",
+      "kind": "phrase",
+      "source": "toeic",
+      "topic": "Vận chuyển"
+    },
+    {
+      "id": "builtin-logistics-2",
+      "word": "back order",
+      "note": "Đơn hàng chờ bổ sung hàng",
+      "context": "Items on back order are shipped as soon as they arrive.",
+      "kind": "phrase",
+      "source": "toeic",
+      "topic": "Vận chuyển"
+    },
+    {
+      "id": "builtin-logistics-3",
+      "word": "run out of",
+      "note": "Hết, dùng hết",
+      "context": "We could run out of boxes before the next delivery.",
+      "kind": "phrasal",
+      "source": "toeic",
+      "topic": "Vận chuyển"
+    },
+    {
+      "id": "builtin-logistics-4",
+      "word": "track a shipment",
+      "note": "Theo dõi một lô hàng",
+      "context": "Use the reference number to track the shipment.",
+      "kind": "collocation",
+      "source": "toeic",
+      "topic": "Vận chuyển",
+      "family": [
+        {
+          "word": "shipment",
+          "part": "noun",
+          "note": "Lô hàng"
+        },
+        {
+          "word": "ship",
+          "part": "verb",
+          "note": "Gửi hàng"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "The shipment is ___ its way to the warehouse.",
+          "answer": "on",
+          "phrase": "on its way to",
+          "meaning": "Đang trên đường đến một nơi"
+        }
+      ]
+    },
+    {
+      "id": "builtin-office-1",
+      "word": "meet a deadline",
+      "note": "Hoàn thành đúng hạn",
+      "context": "We may need another designer to meet the deadline.",
+      "kind": "collocation",
+      "source": "toeic",
+      "topic": "Văn phòng"
+    },
+    {
+      "id": "builtin-office-2",
+      "word": "agenda",
+      "note": "Chương trình cuộc họp",
+      "context": "The budget update is the first item on the agenda.",
+      "kind": "word",
+      "source": "toeic",
+      "topic": "Văn phòng"
+    },
+    {
+      "id": "builtin-office-3",
+      "word": "bring forward",
+      "note": "Dời lịch lên sớm hơn",
+      "context": "Could we bring forward the review to Tuesday?",
+      "kind": "phrasal",
+      "source": "toeic",
+      "topic": "Văn phòng"
+    },
+    {
+      "id": "builtin-office-4",
+      "word": "approve",
+      "note": "Phê duyệt hoặc tán thành",
+      "context": "The manager needs to approve the final proposal.",
+      "kind": "word",
+      "source": "toeic",
+      "topic": "Văn phòng",
+      "family": [
+        {
+          "word": "approval",
+          "part": "noun",
+          "note": "Sự phê duyệt"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "Do you approve ___ the proposed changes?",
+          "answer": "of",
+          "phrase": "approve of",
+          "meaning": "Tán thành điều gì"
+        }
+      ]
+    },
+    {
+      "id": "builtin-office-5",
+      "word": "take minutes",
+      "note": "Ghi biên bản cuộc họp",
+      "context": "Maya will take minutes during the board meeting.",
+      "kind": "collocation",
+      "source": "toeic",
+      "topic": "Văn phòng",
+      "family": [
+        {
+          "word": "minute",
+          "part": "verb",
+          "note": "Ghi một nội dung vào biên bản"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "The decision was recorded ___ the minutes.",
+          "answer": "in",
+          "phrase": "in the minutes",
+          "meaning": "Trong biên bản"
+        }
+      ]
+    },
+    {
+      "id": "builtin-retail-1",
+      "word": "issue a refund",
+      "note": "Hoàn tiền",
+      "context": "The store can issue a refund within five business days.",
+      "kind": "collocation",
+      "source": "toeic",
+      "topic": "Mua sắm & thanh toán",
+      "family": [
+        {
+          "word": "refundable",
+          "part": "adjective",
+          "note": "Có thể được hoàn tiền"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "The customer asked for a refund ___ the faulty item.",
+          "answer": "for",
+          "phrase": "a refund for",
+          "meaning": "Khoản hoàn tiền cho một món hàng"
+        }
+      ]
+    },
+    {
+      "id": "builtin-retail-2",
+      "word": "proof of purchase",
+      "note": "Bằng chứng mua hàng, như hóa đơn",
+      "context": "Bring proof of purchase if you wish to return the item.",
+      "kind": "phrase",
+      "source": "toeic",
+      "topic": "Mua sắm & thanh toán",
+      "family": [
+        {
+          "word": "purchaser",
+          "part": "noun",
+          "note": "Người mua"
+        },
+        {
+          "word": "purchase",
+          "part": "verb",
+          "note": "Mua"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "Please bring proof ___ purchase.",
+          "answer": "of",
+          "phrase": "proof of purchase",
+          "meaning": "Bằng chứng đã mua hàng"
+        }
+      ]
+    },
+    {
+      "id": "builtin-retail-3",
+      "word": "mark down",
+      "note": "Giảm giá bán",
+      "context": "The shop will mark down the display models next week.",
+      "kind": "phrasal",
+      "source": "toeic",
+      "topic": "Mua sắm & thanh toán",
+      "family": [
+        {
+          "word": "markdown",
+          "part": "noun",
+          "note": "Mức giảm giá"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "The items were marked down ___ 30 percent. (Giảm 30%)",
+          "answer": "by",
+          "phrase": "be marked down by",
+          "meaning": "Được giảm giá một mức cụ thể"
+        }
+      ]
+    },
+    {
+      "id": "builtin-retail-4",
+      "word": "reimburse",
+      "note": "Hoàn lại khoản tiền đã chi",
+      "context": "We will reimburse you for reasonable travel expenses.",
+      "kind": "word",
+      "source": "toeic",
+      "topic": "Mua sắm & thanh toán",
+      "family": [
+        {
+          "word": "reimbursement",
+          "part": "noun",
+          "note": "Khoản tiền được hoàn lại"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "We will reimburse you ___ reasonable travel expenses.",
+          "answer": "for",
+          "phrase": "reimburse someone for",
+          "meaning": "Hoàn lại cho ai khoản tiền họ đã chi"
+        }
+      ]
+    },
+    {
+      "id": "builtin-service-1",
+      "word": "complimentary",
+      "note": "Miễn phí, tặng kèm",
+      "context": "All rooms come with complimentary breakfast.",
+      "kind": "word",
+      "source": "toeic",
+      "topic": "Khách sạn & nhà hàng"
+    },
+    {
+      "id": "builtin-service-2",
+      "word": "make a reservation",
+      "note": "Đặt chỗ",
+      "context": "I would like to make a reservation for a party of six.",
+      "kind": "collocation",
+      "source": "toeic",
+      "topic": "Khách sạn & nhà hàng",
+      "family": [
+        {
+          "word": "reserve",
+          "part": "verb",
+          "note": "Đặt trước"
+        },
+        {
+          "word": "reservation",
+          "part": "noun",
+          "note": "Việc đặt chỗ"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "I made a reservation ___ two people.",
+          "answer": "for",
+          "phrase": "a reservation for",
+          "meaning": "Đặt chỗ cho một số người"
+        }
+      ]
+    },
+    {
+      "id": "builtin-service-3",
+      "word": "check out",
+      "note": "Làm thủ tục trả phòng",
+      "context": "Guests can check out at the desk or through the app.",
+      "kind": "phrasal",
+      "source": "toeic",
+      "topic": "Khách sạn & nhà hàng",
+      "family": [
+        {
+          "word": "checkout",
+          "part": "noun",
+          "note": "Việc trả phòng"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "They need to check out ___ the hotel before noon.",
+          "answer": "of",
+          "phrase": "check out of",
+          "meaning": "Làm thủ tục trả phòng ở một khách sạn"
+        }
+      ]
+    },
+    {
+      "id": "builtin-service-4",
+      "word": "service charge",
+      "note": "Phí phục vụ",
+      "context": "A ten percent service charge is included in the bill.",
+      "kind": "phrase",
+      "source": "toeic",
+      "topic": "Khách sạn & nhà hàng",
+      "family": [
+        {
+          "word": "serve",
+          "part": "verb",
+          "note": "Phục vụ"
+        },
+        {
+          "word": "service",
+          "part": "noun",
+          "note": "Dịch vụ"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "A service charge is included ___ the price.",
+          "answer": "in",
+          "phrase": "be included in",
+          "meaning": "Được tính gộp trong một khoản"
+        }
+      ]
+    },
+    {
+      "id": "builtin-travel-1",
+      "word": "connecting flight",
+      "note": "Chuyến bay nối chuyến",
+      "context": "Passengers with a connecting flight should check the new gate number.",
+      "kind": "collocation",
+      "source": "toeic",
+      "topic": "Sân bay & công tác",
+      "family": [
+        {
+          "word": "connection",
+          "part": "noun",
+          "note": "Chuyến nối hoặc sự kết nối"
+        },
+        {
+          "word": "connect",
+          "part": "verb",
+          "note": "Kết nối"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "I have a connecting flight ___ Tokyo. (Đi Tokyo)",
+          "answer": "to",
+          "phrase": "connecting flight to",
+          "meaning": "Chuyến nối đến một địa điểm"
+        }
+      ]
+    },
+    {
+      "id": "builtin-travel-2",
+      "word": "boarding pass",
+      "note": "Thẻ lên máy bay",
+      "context": "Please have your boarding pass ready before you reach the gate.",
+      "kind": "phrase",
+      "source": "toeic",
+      "topic": "Sân bay & công tác",
+      "family": [
+        {
+          "word": "boarding",
+          "part": "noun",
+          "note": "Việc lên máy bay"
+        },
+        {
+          "word": "board",
+          "part": "verb",
+          "note": "Lên máy bay"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "Please show your boarding pass ___ the flight to Sydney. (Cho chuyến bay đi Sydney)",
+          "answer": "for",
+          "phrase": "boarding pass for",
+          "meaning": "Thẻ lên máy bay cho một chuyến bay"
+        }
+      ]
+    },
+    {
+      "id": "builtin-travel-3",
+      "word": "check in",
+      "note": "Làm thủ tục nhận phòng hoặc lên chuyến bay",
+      "context": "You can check in online up to two hours before departure.",
+      "kind": "phrasal",
+      "source": "toeic",
+      "topic": "Sân bay & công tác",
+      "family": [
+        {
+          "word": "check-in",
+          "part": "noun",
+          "note": "Việc làm thủ tục"
+        }
+      ],
+      "prepositions": [
+        {
+          "prompt": "Please check in ___ the reception desk. (Tại quầy lễ tân)",
+          "answer": "at",
+          "phrase": "check in at",
+          "meaning": "Làm thủ tục tại một địa điểm"
+        }
+      ]
+    },
+    {
+      "id": "builtin-travel-4",
+      "word": "itinerary",
+      "note": "Lịch trình chuyến đi",
+      "context": "Your updated itinerary includes a stop in Singapore.",
+      "kind": "word",
+      "source": "toeic",
+      "topic": "Sân bay & công tác"
+    }
+  ],
+  "decks": [
+    {
+      "id": "office",
+      "name": "Văn phòng",
+      "kind": "user",
+      "sortOrder": 0
+    },
+    {
+      "id": "travel",
+      "name": "Sân bay & công tác",
+      "kind": "user",
+      "sortOrder": 1
+    },
+    {
+      "id": "hiring",
+      "name": "Tuyển dụng",
+      "kind": "user",
+      "sortOrder": 2
+    },
+    {
+      "id": "logistics",
+      "name": "Vận chuyển",
+      "kind": "user",
+      "sortOrder": 3
+    },
+    {
+      "id": "service",
+      "name": "Khách sạn & nhà hàng",
+      "kind": "user",
+      "sortOrder": 4
+    },
+    {
+      "id": "retail",
+      "name": "Mua sắm & thanh toán",
+      "kind": "user",
+      "sortOrder": 5
+    }
+  ],
+  "memberships": [
+    {
+      "cardId": "builtin-hiring-1",
+      "deckId": "hiring"
+    },
+    {
+      "cardId": "builtin-hiring-2",
+      "deckId": "hiring"
+    },
+    {
+      "cardId": "builtin-hiring-3",
+      "deckId": "hiring"
+    },
+    {
+      "cardId": "builtin-hiring-4",
+      "deckId": "hiring"
+    },
+    {
+      "cardId": "builtin-hiring-5",
+      "deckId": "hiring"
+    },
+    {
+      "cardId": "builtin-logistics-1",
+      "deckId": "logistics"
+    },
+    {
+      "cardId": "builtin-logistics-2",
+      "deckId": "logistics"
+    },
+    {
+      "cardId": "builtin-logistics-3",
+      "deckId": "logistics"
+    },
+    {
+      "cardId": "builtin-logistics-4",
+      "deckId": "logistics"
+    },
+    {
+      "cardId": "builtin-office-1",
+      "deckId": "office"
+    },
+    {
+      "cardId": "builtin-office-2",
+      "deckId": "office"
+    },
+    {
+      "cardId": "builtin-office-3",
+      "deckId": "office"
+    },
+    {
+      "cardId": "builtin-office-4",
+      "deckId": "office"
+    },
+    {
+      "cardId": "builtin-office-5",
+      "deckId": "office"
+    },
+    {
+      "cardId": "builtin-retail-1",
+      "deckId": "retail"
+    },
+    {
+      "cardId": "builtin-retail-2",
+      "deckId": "retail"
+    },
+    {
+      "cardId": "builtin-retail-3",
+      "deckId": "retail"
+    },
+    {
+      "cardId": "builtin-retail-4",
+      "deckId": "retail"
+    },
+    {
+      "cardId": "builtin-service-1",
+      "deckId": "service"
+    },
+    {
+      "cardId": "builtin-service-2",
+      "deckId": "service"
+    },
+    {
+      "cardId": "builtin-service-3",
+      "deckId": "service"
+    },
+    {
+      "cardId": "builtin-service-4",
+      "deckId": "service"
+    },
+    {
+      "cardId": "builtin-travel-1",
+      "deckId": "travel"
+    },
+    {
+      "cardId": "builtin-travel-2",
+      "deckId": "travel"
+    },
+    {
+      "cardId": "builtin-travel-3",
+      "deckId": "travel"
+    },
+    {
+      "cardId": "builtin-travel-4",
+      "deckId": "travel"
+    }
+  ]
+}
