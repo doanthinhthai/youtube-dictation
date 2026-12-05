@@ -294,6 +294,7 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
         node('p', { role: 'status', class: correct ? 'vr-correct' : 'vr-incorrect' }, correct ? 'Chính xác' : 'Cần ôn lại'),
         node('p', { lang: 'en' }, card.word), !correct && typed ? node('p', {}, 'Bạn viết ', node('span', { lang: 'en' }, typed)) : null,
         card.context ? node('p', { lang: 'en' }, card.context) : null, advance), advance);
+      announcement.textContent = correct ? 'Chính xác.' : 'Cần ôn lại.';
     }
   }
 
@@ -327,6 +328,7 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
           const advance = action('Tiếp tục', () => void next(), true);
           setView('review', reviewMethods.level, node('div', { class: 'vr-reference' },
             node('p', { role: 'status' }, 'Thẻ này đã được ôn trên thiết bị khác.'), advance), advance);
+          announcement.textContent = 'Thẻ này đã được ôn trên thiết bị khác.';
           return;
         }
         if (saved) changed = true;
@@ -346,6 +348,7 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
         setView('review', reviewMethods.level, node('div', { class: 'vr-reference' },
           node('p', { role: 'status', class: grade.passed ? 'vr-correct' : 'vr-incorrect' },
             grade.passed ? 'Chính xác' : 'Cần ôn lại'), timing, checks, advance), advance);
+        announcement.textContent = grade.passed ? 'Chính xác.' : 'Cần ôn lại.';
       } catch (error) {
         if (modal.open) issue.textContent = error.message;
         submit.disabled = false;

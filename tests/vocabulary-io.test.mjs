@@ -135,18 +135,31 @@ test('full JSON round-trips card content, shared schedules, and multi-deck links
   assert.deepEqual(single.memberships.map(link => link.deckId), ['office']);
 });
 
-test('a full backup can be restored in separately confirmed parts with its deck links and schedules', () => {
+test('a full backup split at 5000 rows round-trips content, empty decks, multi-deck links and schedules', () => {
   const cards = Array.from({ length: 5001 }, (_, i) => ({
-    id: `card-${String(i).padStart(5, '0')}`, word: `term ${i}`, level: 3, due: '2027-01-02',
+    id: `card-${String(i).padStart(5, '0')}`, word: `term ${i}`, note: `nghĩa ${i}`, level: 3,
+    due: '2027-01-02', lastReviewed: '2026-12-29',
   }));
-  const decks = [{ id: 'office', name: 'Văn phòng', kind: 'user' }];
+  cards[0].family = [];
+  cards.at(-1).prepositions = [{ prompt: 'work ___ home', answer: 'from', phrase: 'work from home', meaning: 'làm việc tại nhà' }];
+  const decks = [
+    { id: 'office', name: 'Văn phòng', kind: 'user', sortOrder: 1 },
+    { id: 'home', name: 'Tại nhà', kind: 'user', sortOrder: 2 },
+    { id: 'empty', name: 'Bộ rỗng', kind: 'user', sortOrder: 3 },
+  ];
   const memberships = cards.map(card => ({ cardId: card.id, deckId: 'office' }));
+  memberships.push({ cardId: cards.at(-1).id, deckId: 'home' });
   const exported = exportVocabularyJson(cards, decks, memberships, { includeSchedule: true });
   const restored = splitVocabularyBackup(exported).map(parseVocabularyImport);
   assert.deepEqual(restored.map(part => part.rows.length), [5000, 1]);
-  assert(restored.every(part => !part.errors.length && part.decks[0].id === 'office'));
-  assert(restored.flatMap(part => part.rows).every((row, i) => row.cardId === cards[i].id
-    && row.decks[0].id === 'office' && row.schedule.level === 3 && row.schedule.due === '2027-01-02'));
+  assert(restored.every(part => !part.errors.length));
+  const allDecks = [...new Map(restored.flatMap(part => part.decks.map(deck => [deck.id, deck]))).values()];
+  const operations = restored.flatMap(part => createVocabularyImportJob(previewVocabularyImport(part),
+    { preserveSchedule: true }).operations);
+  const allCards = operations.map(op => ({ id: op.cardId, ...op.value }));
+  const allLinks = operations.flatMap(op => op.deckIds.map(deckId => ({ cardId: op.cardId, deckId })));
+  assert(operations.every(op => op.preserveSchedule));
+  assert.equal(exportVocabularyJson(allCards, allDecks, allLinks, { includeSchedule: true }), exported);
 });
 
 test('reuses an existing sense and gives a fresh card ID to a different imported sense with a colliding ID', () => {
@@ -180,7 +193,7 @@ test('escapes spreadsheet formula cells, including a leading blank before the fo
   assert.ok(csv.includes(`"'=LET(item,1,item)",'+verb,'-xuất,' @user,'@Văn phòng`));
 });
 
-test('reads the six checked-in starter topics and all 26 cards without external requests', async () => {
+test('reads the six starter topics locally and adding them twice selects the same 26 cards', async () => {
   const asset = new URL('../dist/data/builtin/vocabulary.json', import.meta.url);
   const starter = await loadVocabularyStarter({ fetchFile: async url => {
     assert.equal(url.href, asset.href);
@@ -192,4 +205,11 @@ test('reads the six checked-in starter topics and all 26 cards without external 
   const apply = starter.rows.find(row => row.value.word === 'apply');
   assert.equal(apply.decks[0].id, 'hiring');
   assert.equal(apply.value.prepositions.length, 2);
+  const initial = createVocabularyImportJob(previewVocabularyImport(starter));
+  const savedCards = initial.operations.map(op => ({ id: op.cardId, ...op.value }));
+  const second = previewVocabularyImport(starter, savedCards);
+  assert.equal(second.newCount, 0);
+  assert.equal(second.duplicateCount, 26);
+  const replay = createVocabularyImportJob(second);
+  assert.deepEqual(replay.operations.map(op => [op.cardId, op.deckIds]), initial.operations.map(op => [op.cardId, op.deckIds]));
 });

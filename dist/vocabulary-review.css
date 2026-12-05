@@ -7,6 +7,8 @@
   font-size: .85em;
 }
 .vr-settings, .vr-spell, .vr-reference { display: grid; gap: 12px; }
+.vr-content > * { min-inline-size: 0; }
+.vr-content :is(h3, li), .vr-content .vlib-field > span { overflow-wrap: anywhere; }
 .vr-settings > :is(.vlib-actions, .vlib-status) { grid-column: 1 / -1; }
 .vr-sentence-setting { grid-column: 1 / -1; }
 .vr-content :is(h3, ul, ol) { margin: 0; }

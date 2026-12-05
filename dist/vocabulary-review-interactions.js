@@ -238,7 +238,8 @@ export function matchWidget(cards, { direction, onComplete }) {
     }
     const next = button('vr-action vr-action-recalled', 'Tiếp tục');
     next.addEventListener('click', () => onComplete(new Map(errors)), { once: true });
-    widget.replaceChildren(heading, list, next);
+    widget.replaceChildren(heading, feedback, list, next);
+    feedback.textContent = `Đúng! Đã ghép đủ ${cards.length} cặp.`;
     heading.tabIndex = -1;
     heading.focus();
   }
@@ -252,11 +253,15 @@ export function matchWidget(cards, { direction, onComplete }) {
     if (selected.id !== card.id) {
       const count = errors.get(selected.id) + 1;
       errors.set(selected.id, count);
+      const left = firstButtons.get(selected.id);
+      selected = null;
+      left.setAttribute('aria-pressed', 'false');
       wrong = secondButtons.get(card.id);
       // Restart the visual feedback when the same incorrect choice is clicked again.
       void wrong.offsetWidth;
       wrong.classList.add('is-wrong');
-      feedback.textContent = `Chưa khớp. Ô đã chọn ở cột trái có ${count} lần sai. Thử lại.`;
+      feedback.textContent = `Chưa khớp. Ô đã chọn ở cột trái có ${count} lần sai. Chọn lại một ô ở cột trái.`;
+      left.focus();
       return;
     }
 

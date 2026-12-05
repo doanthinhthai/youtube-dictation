@@ -1,13 +1,10 @@
 import { dayKey } from './core.js';
-import { wordKey } from './vocabulary.js';
-import { visibleVocabulary } from './vocabulary-sync.js';
+import { assertGuestVocabularyLimit, guestVocabularyCardLimit, wordKey } from './vocabulary.js';
 import {
   advanceVocabularyImportJob, createVocabularyImportJob, loadVocabularyStarter, nextVocabularyImportBatch,
   parseVocabularyImport, previewVocabularyImport, splitVocabularyBackup, vocabularyImportLimit,
 } from './vocabulary-io.js';
 
-const guestCardLimit = 150;
-const guestByteLimit = 1024 * 1024;
 const detailLimit = 25;
 
 function element(tag, attributes = {}, ...children) {
@@ -205,10 +202,6 @@ export function showVocabularyBulk({
 
   function importGuest() {
     const current = guestWords();
-    const existingCount = visibleVocabulary(current).length;
-    if (existingCount + checked.newCount > guestCardLimit) {
-      throw new Error(`Sổ tay khách chứa tối đa ${guestCardLimit} thẻ. Hãy đăng nhập để nhập bộ lớn hơn.`);
-    }
     const plan = createVocabularyImportJob(checked, { spread: 0 });
     const skipped = new Set(checked.occupiedCardIds);
     const words = plan.operations.filter(op => !skipped.has(op.cardId)).map(op => {
@@ -216,9 +209,7 @@ export function showVocabularyBulk({
       return { ...op.value, id: op.cardId, due: dayKey(), ...(deck && { topic: deck.name }) };
     });
     const next = [...current, ...words];
-    if (new TextEncoder().encode(JSON.stringify(next)).byteLength > guestByteLimit) {
-      throw new Error('Sổ tay khách đã gần đầy. Hãy đăng nhập để nhập thêm.');
-    }
+    assertGuestVocabularyLimit(current, next);
     if (!saveGuest(next)) throw new Error('Chưa lưu được bộ từ trong phiên trình duyệt này.');
     status.textContent = `Đã nhập ${words.length} thẻ. Đăng nhập để đồng bộ thẻ sang thiết bị khác.`;
     checked = null;
@@ -292,7 +283,7 @@ export function showVocabularyBulk({
       field('Số thẻ mới tối đa mỗi ngày ôn (0 để tắt)', spread));
     login.hidden = true;
   } else {
-    form.append(element('p', {}, `Khách có thể lưu tối đa ${guestCardLimit} thẻ trong tab này. Đăng nhập để tạo bộ và đồng bộ.`));
+    form.append(element('p', {}, `Khách có thể lưu tối đa ${guestVocabularyCardLimit} thẻ trong tab này. Đăng nhập để tạo bộ và đồng bộ.`));
   }
   form.append(source, settings, issue, status, preview, progress, actions);
   dialog.append(element('header', { class: 'vlib-dialog-head' }, title), form);

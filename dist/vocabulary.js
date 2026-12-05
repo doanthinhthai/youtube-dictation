@@ -3,6 +3,23 @@ import { dayKey, tokens } from './core.js';
 import { toeicDetails } from './vocabulary-details.js';
 
 const intervals = [3, 7, 14, 30, 30];
+export const guestVocabularyCardLimit = 150;
+const guestVocabularyByteLimit = 1024 * 1024;
+
+export function assertGuestVocabularyLimit(previous, next) {
+  const activeCount = words => words.filter(card => !card.deletedAt).length;
+  const previousCount = activeCount(previous);
+  const nextCount = activeCount(next);
+  if (nextCount > guestVocabularyCardLimit && nextCount > previousCount) {
+    throw new Error(`Sổ tay khách chứa tối đa ${guestVocabularyCardLimit} thẻ. Hãy đăng nhập để lưu thêm thẻ.`);
+  }
+  if (nextCount < previousCount) return;
+  const encoder = new TextEncoder();
+  const nextBytes = encoder.encode(JSON.stringify(next)).byteLength;
+  if (nextBytes > guestVocabularyByteLimit && nextBytes > encoder.encode(JSON.stringify(previous)).byteLength) {
+    throw new Error('Sổ tay khách đã gần đầy. Hãy đăng nhập để lưu thêm.');
+  }
+}
 
 export function wordKey(value) {
   return String(value ?? '').normalize('NFKC').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');

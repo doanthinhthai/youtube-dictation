@@ -4,6 +4,7 @@ import { applyVocabulary, createVocabularyQueue, vocabularyChanges, visibleVocab
 const guestKey = 'dicta:online:guest';
 const importKey = owner => 'dicta:online:guest-import:' + owner;
 const stateWithoutWords = ({ words, ...state }) => state;
+const reloadVocabularyMessage = 'Kho từ vựng đã được chuyển. Hãy tải bản nháp rồi tải lại trang để tiếp tục.';
 async function snapshotDigest(snapshot) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(snapshot));
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2,'0')).join('');
@@ -52,6 +53,7 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
   let progressSave = '';
   let vocabSave = '';
   let vocabMessage = '';
+  let legacyBlocked = false;
   let inFlight = null;
 
   const legacyGuest = json(accountStorage, guestKey);
@@ -121,14 +123,22 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
       || visibleVocabulary(guest.words ?? []).length > 0;
   }
 
-  const acceptsProgress = change => change.kind !== 'word' || mode === 'legacy';
+  const acceptsProgress = change => change.kind !== 'word' || (mode === 'legacy' && !legacyBlocked);
   const pendingImport = owner => json(tabStorage, importKey(owner));
   const ownSession = owner => owner === getAccountId();
   const safeProgress = (batch,owner) => ownSession(owner) ? sendChanges(batch,owner) : [];
+  function handleLegacyBlock(error, owner) {
+    if (error?.code !== 'DICTA_RELOAD_VOCABULARY' || mode !== 'legacy' || !ownSession(owner)) return false;
+    legacyBlocked = true;
+    vocabSave = 'failed';
+    vocabMessage = reloadVocabularyMessage;
+    return true;
+  }
 
   async function flushImport(owner) {
     const importing = pendingImport(owner);
     if (!importing) return true;
+    if (mode === 'legacy' && legacyBlocked) return false;
     const progress = importing.progress ?? (importing.changes ?? []).filter(acceptsProgress);
     if (!await sendAll(progress,batch => safeProgress(batch,owner))) return false;
     const wordsSaved = await sendAll(importing.words ?? [], async batch => {
@@ -175,13 +185,13 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
   }
 
   return {
-    hasGuestProgress() { return hasGuestDraft() || !!(ownerId && pendingImport(ownerId)); },
+    hasGuestProgress() { return hasGuestDraft() || !!(ownerId && ownSession(ownerId) && pendingImport(ownerId)); },
     shouldOfferGuestImport() {
-      return !!ownerId && hasGuestDraft() && !pendingImport(ownerId) &&
+      return !!ownerId && ownSession(ownerId) && hasGuestDraft() && !pendingImport(ownerId) &&
         !tabStorage.getItem(guestKey + ':declined:' + ownerId);
     },
     declineGuestImport() {
-      if (ownerId) tabStorage.setItem(guestKey + ':declined:' + ownerId, 'true');
+      if (ownerId && ownSession(ownerId)) tabStorage.setItem(guestKey + ':declined:' + ownerId, 'true');
     },
     setBaseline(state) {
       baseline = structuredClone(ownerId && mode !== 'legacy' ? stateWithoutWords(state) : state);
@@ -189,19 +199,23 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
     },
     vocabularyStatus: () => vocabularyState,
     vocabularyCacheUnavailable: () => cacheUnavailable,
-    saveStatus: () => progressSave === 'failed' || vocabSave === 'failed' ? 'failed' : vocabSave || progressSave,
-    vocabularyNotice: () => vocabMessage,
+    saveStatus() {
+      if (!ownSession(ownerId)) return '';
+      return progressSave === 'failed' || vocabSave === 'failed' ? 'failed' : vocabSave || progressSave;
+    },
+    vocabularyNotice: () => ownSession(ownerId) ? vocabMessage : '',
     vocabularyMode: () => mode,
     usesPagedVocabulary: () => pagedVocabulary,
     pendingVocabulary: () => ownerId && ownSession(ownerId) && mode === 'rows' ? vocab.pending(ownerId) : [],
     rejectedVocabulary() {
-      if (!ownerId) return [];
-      const legacy = queue.pending(ownerId).filter(change => mode !== 'legacy' && change.kind === 'word');
+      if (!ownerId || !ownSession(ownerId)) return [];
+      const legacy = queue.pending(ownerId).filter(change => !acceptsProgress(change));
       const guest = vocabSave === 'failed' ? pendingImport(ownerId) : null;
       return [...vocab.rejected(ownerId), ...legacy, ...(guest ? guest.words ?? [] : [])];
     },
     hasPending() {
-      return !!ownerId && (queue.pending(ownerId).some(acceptsProgress) || !!pendingImport(ownerId) ||
+      return !!ownerId && ownSession(ownerId) && (queue.pending(ownerId).some(acceptsProgress) ||
+        (!!pendingImport(ownerId) && !(legacyBlocked && mode === 'legacy')) ||
         (mode === 'rows' && vocab.pending(ownerId).length > 0));
     },
     async loadOnlineSession() {
@@ -214,6 +228,7 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
         vocabularyState = 'ready';
         cacheUnavailable = false;
         progressSave = vocabSave = vocabMessage = '';
+        legacyBlocked = false;
       }
       ownerId = owner;
       const samples = readSamples();
@@ -257,7 +272,7 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
       if (remote.status === 'fulfilled') cache(owner, mode, next);
       if (this.rejectedVocabulary().length) {
         vocabSave = 'failed';
-        vocabMessage = 'Có thay đổi từ vựng chưa đồng bộ. Tải bản nháp để xem lại.';
+        vocabMessage = legacyBlocked ? reloadVocabularyMessage : 'Có thay đổi từ vựng chưa đồng bộ. Tải bản nháp để xem lại.';
       }
       return {
         status: lessons.status === 'fulfilled' && remote.status === 'fulfilled' && !['error','cached'].includes(vocabularyState)
@@ -280,6 +295,7 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
     recordVocabulary(state) {
       if (vocabularyState === 'error') throw new Error('Chưa tải được từ vựng. Hãy thử lại trước khi sửa.');
       if (mode === 'rollback') throw new Error('Sổ tay đang mở ở chế độ chỉ đọc.');
+      if (mode === 'legacy' && legacyBlocked) throw new Error(reloadVocabularyMessage);
       try {
         if (!ownSession(ownerId)) throw new Error('Phiên đăng nhập vừa thay đổi. Hãy tải lại trang.');
         if (ownerId && mode === 'rows') {
@@ -307,17 +323,22 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
       inFlight = (async () => {
         let progressOK = true;
         let vocabOK = true;
+        const flushAccepted = () => queue.flushProgress(owner, async changes => {
+          const result = await safeProgress(changes,owner);
+          return ownSession(owner) ? result : [];
+        }, acceptsProgress);
         try {
-          progressOK = await queue.flushProgress(owner, async changes => {
-            const result = await safeProgress(changes,owner);
-            return ownSession(owner) ? result : [];
-          }, acceptsProgress);
-        } catch { progressOK = false; }
+          progressOK = await flushAccepted();
+        } catch (error) {
+          progressOK = handleLegacyBlock(error, owner) ? await flushAccepted().catch(() => false) : false;
+        }
+        if (!ownSession(owner)) return false;
         try {
           if (mode === 'rows') {
             vocabOK = await vocab.flush(owner, async changes => {
               if (!ownSession(owner)) return [];
               const result = await sendVocabulary(changes,owner);
+              if (!ownSession(owner)) return [];
               if (result.some(item => item.status === 'conflict')) {
                 vocabMessage = 'Thẻ đã được sửa trên thiết bị khác. Bản sửa của bạn vẫn được giữ.';
               } else if (result.some(item => item.status === 'duplicate')) {
@@ -325,7 +346,7 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
               } else if (result.some(item => item.status === 'invalid' || item.status.endsWith('limit'))) {
                 vocabMessage = 'Có thẻ vượt giới hạn hoặc không hợp lệ. Bản nháp vẫn được giữ.';
               }
-              return ownSession(owner) ? result : [];
+              return result;
             }, saved => {
               serverWords = applyVocabulary(serverWords,saved);
               if (!pagedVocabulary) void saveWordCache(owner, mode, serverWords);
@@ -333,7 +354,11 @@ export function createOnlineSession({ tabStorage, accountStorage, getAccountId,
           }
           const imported = await flushImport(owner);
           vocabOK = vocabOK && imported;
-        } catch { vocabOK = false; }
+        } catch (error) {
+          handleLegacyBlock(error, owner);
+          vocabOK = false;
+        }
+        if (!ownSession(owner)) return false;
         if (progressSave === 'saving') progressSave = progressOK && !queue.pending(owner).some(acceptsProgress) ? 'synced' : 'pending';
         if (vocabSave === 'saving') {
           if (!vocabOK && vocab.rejected(owner).length) vocabSave = 'failed';

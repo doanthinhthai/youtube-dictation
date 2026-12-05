@@ -8,7 +8,7 @@ const prepositions = new Set('about above across after against along among aroun
 const failureMessages = {
   conflict: 'Dữ liệu vừa thay đổi. Tải lại thư viện rồi thử lại.',
   duplicate: 'Đã có mục trùng trong thư viện.',
-  limit: 'Thư viện đã đạt giới hạn số thẻ.',
+  limit: 'Thư viện đã đạt giới hạn 20.000 thẻ.',
   deck_limit: 'Thư viện đã đạt giới hạn số bộ.',
   invalid: 'Dữ liệu chưa hợp lệ. Kiểm tra lại thông tin đã nhập.',
 };
@@ -533,7 +533,7 @@ export function mountVocabularyLibrary(host, {
     reviewAll, button('Thêm thẻ', () => editCard()),
     button('Tạo bộ', () => editDeck()),
     button('Nhập thẻ', () => external(openImport, { deckId: activeDeckId }, true)),
-    button('Bộ mẫu', () => external(openTemplates, { deckId: activeDeckId }, true)),
+    button('Thêm bộ mẫu vào thư viện', () => external(openTemplates, { deckId: activeDeckId }, true)),
     button('Xuất thẻ', () => showExport()));
   root.append(element('header', { class: 'vlib-header' }, element('div', {}, title, totals), toolbar), offline, notice, retry, progress,
     element('div', { class: 'vlib-layout' }, deckActionsPanel,

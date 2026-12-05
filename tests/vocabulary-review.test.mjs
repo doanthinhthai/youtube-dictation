@@ -44,6 +44,20 @@ test('partial level review uses the main word and every available section', () =
   assert.equal(wrong.word.due, today);
 });
 
+test('a new review on the next date updates the due count without widening the open session', async () => {
+  const dayBefore = '2026-12-05';
+  const dayAfter = '2026-12-06';
+  const options = { ...reviewOptions({ deckId: 'two', scope: 'due' }), today: dayBefore };
+  const open = createLocalReviewSource(cards, options);
+  const reopened = createLocalReviewSource(cards, { ...options, today: dayAfter });
+  const before = await open();
+  const after = await reopened();
+  assert.equal(before.total, 1);
+  assert.equal(after.total, 2);
+  assert.deepEqual(after.cards.map(card => card.id), ['a', 'c']);
+  assert.deepEqual(await open(), before);
+});
+
 test('starter word details stay in memory for any origin, including migrated starter cards', () => {
   const manual = { id: 'manual', word: '  ＡＰＰＬＹ  ', note: 'áp dụng', partOfSpeech: 'verb' };
   const imported = { ...manual, id: 'csv', source: 'csv', family: null, prepositions: null };

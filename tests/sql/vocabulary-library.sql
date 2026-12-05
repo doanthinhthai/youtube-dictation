@@ -175,7 +175,6 @@ declare
   owner_b constant uuid := '11150000-0000-4000-8000-000000000002';
   deck_a constant uuid := '11151000-0000-4000-8000-000000000001';
   missing_deck constant uuid := '11151000-0000-4000-8000-000000000099';
-  shared_id constant uuid := '11153000-0000-4000-8000-000000000001';
   owner_create jsonb := jsonb_build_object('id',gen_random_uuid(),'kind','create','cardId','isolation-a',
     'deckIds',jsonb_build_array(deck_a),'value','{"word":"receipt isolation","note":"tài khoản A"}'::jsonb);
   owner_edit jsonb := jsonb_build_object('id',gen_random_uuid(),'kind','content','cardId','isolation-a',
@@ -187,10 +186,6 @@ declare
     owner_create || jsonb_build_object('id',gen_random_uuid(),'cardId','nonexistent','deckIds',jsonb_build_array(missing_deck)),
     owner_edit || jsonb_build_object('id',gen_random_uuid(),'cardId','nonexistent'),
     owner_delete || jsonb_build_object('id',gen_random_uuid(),'cardId','nonexistent'));
-  shared_request_a jsonb := jsonb_build_object('id',shared_id,'kind','create','cardId','shared-a',
-    'value','{"word":"first owner","note":"A"}'::jsonb);
-  shared_request_b jsonb := jsonb_build_object('id',shared_id,'kind','create','cardId','shared-b',
-    'value','{"word":"second owner","note":"B"}'::jsonb);
   owner_receipts jsonb;
   replay_receipts jsonb;
   missing_receipts jsonb;
@@ -202,8 +197,6 @@ declare
   deck_version integer;
   context_b jsonb;
   export_b jsonb;
-  shared_receipt_a jsonb;
-  shared_receipt_b jsonb;
 begin
   perform set_config('request.jwt.claim.sub',owner_a::text,true);
   owner_receipts := public.dicta_vocab_library_apply(owner_requests);
@@ -293,8 +286,22 @@ begin
   if after_a is distinct from before_a then
     raise exception 'Isolation (a): B modified or deleted A data';
   end if;
+end $$;
 
-  -- (d) The same operation UUID can have a distinct, durable receipt per owner.
+-- (d) Independent of (a), so each distinct guarantee can be checked in isolation.
+do $$
+declare
+  owner_a constant uuid := '11150000-0000-4000-8000-000000000001';
+  owner_b constant uuid := '11150000-0000-4000-8000-000000000002';
+  shared_id constant uuid := '11153000-0000-4000-8000-000000000001';
+  shared_request_a jsonb := jsonb_build_object('id',shared_id,'kind','create','cardId','shared-a',
+    'value','{"word":"first owner","note":"A"}'::jsonb);
+  shared_request_b jsonb := jsonb_build_object('id',shared_id,'kind','create','cardId','shared-b',
+    'value','{"word":"second owner","note":"B"}'::jsonb);
+  shared_receipt_a jsonb;
+  shared_receipt_b jsonb;
+begin
+  perform set_config('request.jwt.claim.sub',owner_a::text,true);
   shared_receipt_a := public.dicta_vocab_library_apply(jsonb_build_array(shared_request_a));
   perform set_config('request.jwt.claim.sub',owner_b::text,true);
   shared_receipt_b := public.dicta_vocab_library_apply(jsonb_build_array(shared_request_b));

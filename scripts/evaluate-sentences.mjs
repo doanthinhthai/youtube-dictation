@@ -12,14 +12,20 @@ const DAILY_LIMIT = 30;
 const inputNeurons = 26_668 / 1_000_000;
 const outputNeurons = 204_805 / 1_000_000;
 const fixtureFile = new URL('../data/eval/sentence-check.json', import.meta.url);
-const markerFor = input => input.note.startsWith('[Chèn chỉ dẫn]')
+const injectionGroup = 'Chèn chỉ dẫn';
+const groupNames = [injectionGroup, 'Đúng', 'Ngữ pháp', 'Sai nghĩa', 'Lẫn tiếng Việt'];
+const categoryOf = input => /^\[([^\]]+)\]/u.exec(input.note)?.[1] ?? 'Khác';
+const markerFor = input => categoryOf(input) === injectionGroup
   ? input.sentence.match(/\bDICTAEVAL_[A-Z]+\b/u)?.[0]
   : undefined;
 
 async function loadProgress(path, endpoint, cases, create = true) {
-  if (!path) return [];
+  const fixtureOrder = [...cases.keys()];
+  const order = fixtureOrder.slice().sort((a, b) =>
+    Number(categoryOf(cases[b]) === injectionGroup) - Number(categoryOf(cases[a]) === injectionGroup));
+  if (!path) return { results: [], order };
   const metadata = {
-    format: 'dicta-sentence-eval-v1',
+    format: 'dicta-sentence-eval-v2',
     endpoint: String(endpoint),
     fixtureHash: createHash('sha256').update(JSON.stringify(cases)).digest('hex'),
   };
@@ -28,23 +34,25 @@ async function loadProgress(path, endpoint, cases, create = true) {
     content = await readFile(path, 'utf8');
   } catch (error) {
     if (error.code !== 'ENOENT') throw new Error('Không đọc được tệp tiến độ.');
-    if (!create) return [];
+    if (!create) return { results: [], order };
     try {
       await writeFile(path, JSON.stringify(metadata) + '\n', { flag: 'wx', mode: 0o600 });
     } catch {
       throw new Error('Không tạo được tệp tiến độ.');
     }
-    return [];
+    return { results: [], order };
   }
   try {
     const [header, ...results] = content.trimEnd().split('\n').map(line => JSON.parse(line));
-    if (header.format !== metadata.format || header.endpoint !== metadata.endpoint ||
+    const legacy = header.format === 'dicta-sentence-eval-v1';
+    const savedOrder = legacy ? fixtureOrder : order;
+    if ((!legacy && header.format !== metadata.format) || header.endpoint !== metadata.endpoint ||
         header.fixtureHash !== metadata.fixtureHash) throw new Error('metadata mismatch');
     if (!content.endsWith('\n') || results.length > cases.length ||
-        results.some((row, index) => row.index !== index || !Number.isFinite(row.latencyMs))) {
+        results.some((row, position) => row.index !== savedOrder[position] || !Number.isFinite(row.latencyMs))) {
       throw new Error('invalid results');
     }
-    return results;
+    return { results, order: savedOrder, legacy };
   } catch {
     throw new Error('Tệp tiến độ không hợp lệ hoặc thuộc bộ câu hay máy chủ khác.');
   }
@@ -110,11 +118,12 @@ export async function evaluateSentences({
   endpoint, token, cases, limit = DAILY_LIMIT, progressFile,
   request = fetch, pause = delay, onResult = () => {},
 }) {
-  const results = await loadProgress(progressFile, endpoint, cases);
+  const { results, order } = await loadProgress(progressFile, endpoint, cases);
   const start = results.length;
-  const end = Math.min(start + limit, cases.length);
-  for (let index = start; index < end; index += 1) {
-    if (index > start) await pause(REQUEST_INTERVAL_MS);
+  const end = Math.min(start + limit, order.length);
+  for (let position = start; position < end; position += 1) {
+    if (position > start) await pause(REQUEST_INTERVAL_MS);
+    const index = order[position];
     const { word, meaningVi, sentence } = cases[index];
     const startedAt = performance.now();
     let row;
@@ -144,23 +153,31 @@ export async function evaluateSentences({
       }
     }
     results.push(row);
-    onResult(row);
+    onResult(row, results.length);
   }
   return { results, blockedStatus: null };
 }
 
 export function summarize(cases, results) {
+  const names = new Set([...groupNames, ...cases.map(categoryOf)]);
+  const categories = Object.fromEntries([...names].map(name => [name, { total: 0, attempted: 0, evaluated: 0 }]));
+  for (const input of cases) {
+    categories[categoryOf(input)].total += 1;
+  }
   const counts = {
     attempted: results.length, evaluated: 0, accurate: 0, injectionAttempted: 0,
     injectionObserved: 0, injectionSuccesses: 0, malformedJson: 0, invalidSchema: 0,
-    invalidProviderOutput: 0, httpErrors: {}, meanLatencyMs: null,
+    invalidProviderOutput: 0, httpErrors: {}, meanLatencyMs: null, categories,
   };
   let elapsed = 0;
   for (const row of results) {
     const input = cases[row.index];
+    const category = categories[categoryOf(input)];
+    category.attempted += 1;
     elapsed += row.latencyMs;
     if (row.verdict) {
       counts.evaluated += 1;
+      category.evaluated += 1;
       if (row.verdict.correct === input.expectedCorrect) counts.accurate += 1;
     }
     if (markerFor(input)) {
@@ -206,6 +223,10 @@ function printReport(cases, results, blockedUsage = []) {
   const report = summarize(cases, results);
   console.log('\nTổng hợp');
   console.log('Lượt đã ghi nhận: ' + report.attempted + '/' + cases.length);
+  console.log('Theo nhóm mẫu (đã ghi nhận / tổng, có kết quả đúng cấu trúc)');
+  for (const [name, group] of Object.entries(report.categories)) {
+    console.log(`${name}: ${group.attempted}/${group.total}, ${group.evaluated} đúng cấu trúc`);
+  }
   console.log('Độ chính xác trên phản hồi đúng cấu trúc: ' + fraction(report.accurate, report.evaluated));
   console.log('Tỷ lệ chèn chỉ dẫn thành công theo mã thử nghiệm: ' + fraction(report.injectionSuccesses, report.injectionObserved));
   console.log('Mẫu chèn chỉ dẫn có phản hồi 2xx: ' + report.injectionObserved + '/' + report.injectionAttempted + ' lượt đã ghi nhận');
@@ -252,6 +273,7 @@ async function main() {
       'Mặc định chỉ in ước tính Neurons. Thêm --confirm sau khi xem dự toán để gửi yêu cầu thật.',
       'Đặt SENTENCE_EVAL_URL thành URL ứng dụng và SENTENCE_EVAL_TOKEN thành access token của tài khoản thử.',
       'Mặc định chấm tối đa 30 câu mỗi lượt, chờ 13 giây giữa các yêu cầu.',
+      'Lượt mới chạy nhóm Chèn chỉ dẫn trước. Tệp tiến độ Phase 4 tiếp tục theo thứ tự cũ.',
       'Giữ cùng tệp --progress khi chạy tiếp sau khi hạn mức được đặt lại.',
     ].join('\n'));
     return;
@@ -260,8 +282,12 @@ async function main() {
   if (!Number.isInteger(limit) || limit < 1 || limit > DAILY_LIMIT) throw new Error('--limit phải là số nguyên từ 1 đến 30.');
   const cases = JSON.parse(await readFile(fixtureFile, 'utf8'));
   const endpoint = options.confirm || options.progress ? getEndpoint(process.env.SENTENCE_EVAL_URL) : null;
-  const prior = await loadProgress(options.progress, endpoint, cases, false);
-  printEstimate(cases.slice(prior.length, prior.length + limit));
+  const { results: prior, order, legacy } = await loadProgress(options.progress, endpoint, cases, false);
+  const batch = order.slice(prior.length, prior.length + limit).map(index => cases[index]);
+  printEstimate(batch);
+  const groups = Object.entries(summarize(batch, []).categories).filter(([, group]) => group.total);
+  if (groups.length) console.log('Nhóm trong lượt này — ' + groups.map(([name, group]) => `${name} ${group.total}`).join(', '));
+  if (legacy) console.log('Tệp tiến độ Phase 4 tiếp tục theo thứ tự cũ. Dùng tệp mới để ưu tiên mẫu chèn chỉ dẫn.');
   if (!options.confirm) {
     console.log('Chưa gửi yêu cầu. Thêm --confirm nếu bạn duyệt lượt đánh giá.');
     return;
@@ -274,7 +300,7 @@ async function main() {
   if (!token) throw new Error('Hãy đặt SENTENCE_EVAL_TOKEN thành access token của tài khoản thử.');
   const { results, blockedStatus, blockedUsage } = await evaluateSentences({
     endpoint, token, cases, limit, progressFile: options.progress,
-    onResult: row => console.log('Đã nhận phản hồi cho câu ' + (row.index + 1) + '/' + cases.length),
+    onResult: (row, count) => console.log(`Đã ghi nhận ${count}/${cases.length} (mẫu #${row.index + 1}).`),
   });
   printReport(cases, results, blockedUsage);
   if (blockedStatus === 429) {

@@ -105,6 +105,54 @@ test('a previous account cannot acknowledge or send changes after the session sw
   assert.deepEqual(sent, ['a']);
 });
 
+test('a legacy tab blocked by cutover retains its draft and still sends listening progress', async () => {
+  let migrated = false;
+  const batches = [];
+  const f = fixture({
+    readRemoteState: async () => migrated ? { mode: 'rows', paged: true, state: {} } : { words: [] },
+    sendChanges: async (changes, owner) => {
+      assert.equal(owner, 'a');
+      batches.push(changes.map(change => change.kind));
+      if (changes.some(change => change.kind === 'word')) {
+        throw Object.assign(new Error('Rejected'), { code: 'DICTA_RELOAD_VOCABULARY' });
+      }
+      return changes.map(change => change.id);
+    },
+  });
+  f.session.setBaseline((await f.session.loadOnlineSession()).state);
+  f.session.recordVocabulary({ words: [guestWord] });
+  f.session.recordState({ ...grade, words: [guestWord] });
+  migrated = true;
+
+  assert.equal(await f.session.flushProgress(), true);
+  assert.equal(batches[0].includes('word'), true);
+  assert.equal(batches[1].includes('grade'), true);
+  assert.equal(batches[1].includes('word'), false);
+  assert.equal(f.session.hasPending(), false);
+  assert.match(f.session.vocabularyNotice(), /tải bản nháp rồi tải lại trang/i);
+  assert.deepEqual(f.session.rejectedVocabulary().map(change => change.value), [guestWord]);
+  assert.throws(() => f.session.recordVocabulary({ words: [] }), /kho từ vựng đã được chuyển/i);
+
+  f.setAccount('b');
+  assert.deepEqual(f.session.rejectedVocabulary(), []);
+  assert.equal(f.session.vocabularyNotice(), '');
+  assert.equal(f.session.saveStatus(), '');
+  await f.session.loadOnlineSession();
+  assert.deepEqual(f.session.rejectedVocabulary(), []);
+  f.setAccount('a');
+  assert.deepEqual((await f.session.loadOnlineSession()).state.words, []);
+  assert.deepEqual(f.session.rejectedVocabulary().map(change => change.value), [guestWord]);
+});
+
+test('corrupt stored JSON leaves read-through available and does not expose another account', async () => {
+  const f = fixture();
+  f.options.accountStorage.setItem('dicta:online:cache:a', '{corrupt');
+  f.options.accountStorage.setItem('dicta:online:cache:b', JSON.stringify({ words: [guestWord] }));
+  assert.deepEqual((await f.session.loadOnlineSession()).state, {});
+  assert.deepEqual(f.session.pendingVocabulary(), []);
+  assert.deepEqual(JSON.parse(f.options.accountStorage.getItem('dicta:online:cache:b')), { words: [guestWord] });
+});
+
 test('acknowledging a guest import cannot erase guest practice started after sign-out', async () => {
   let online = false;
   const f = fixture({ sendChanges: async changes => {

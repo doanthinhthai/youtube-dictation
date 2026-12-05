@@ -149,7 +149,13 @@ const account = createOnlineSession({
       headers: { apikey: auth.key, Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_changes: changes }),
     });
-    if (!response.ok) throw new Error('Chưa đồng bộ được tiến độ.');
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      if (error?.code === '55000' && error.message === 'DICTA_RELOAD_VOCABULARY') {
+        throw Object.assign(new Error('Kho từ vựng đã được chuyển.'), { code: error.message });
+      }
+      throw new Error('Chưa đồng bộ được tiến độ.');
+    }
     return response.json();
   },
 });

@@ -208,8 +208,8 @@
 .vocab-detail-section legend { color: var(--ink); font-weight: 700; padding: 0 8px 0 0; }
 .vocab-detail-list { display: grid; gap: 7px; }
 .vocab-detail-row, .vocab-detail-head { display: grid; align-items: center; gap: 7px; }
-.vocab-family-row { grid-template-columns: minmax(60px, 13%) minmax(0, 1fr) minmax(0, 1fr) 36px; }
-.vocab-preposition-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; }
+.vocab-family-row { grid-template-columns: minmax(60px, 13%) minmax(0, 1fr) minmax(0, 1fr) 44px; }
+.vocab-preposition-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
 .vocab-detail-head { color: var(--muted); font-size: .8125rem; font-weight: 630; margin: 0 0 5px; }
 .vocab-family-part { padding-inline-start: 8px; font-weight: 700; color: var(--purple-dark); }
 .vocab-detail-row :is(input:not([type="hidden"]), select) {
@@ -227,8 +227,8 @@
 .vocab-remove-row {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   font-size: 1.25rem;
   border-radius: 7px;
 }
@@ -237,11 +237,9 @@
 .vocab-preposition-clue { display: block; color: var(--muted); margin: 0 0 5px; font-size: .8125rem; }
 
 @media (max-width: 470px) {
-  .vocab-family-row { grid-template-columns: 49px minmax(0, 1fr) minmax(0, 1fr) 28px; }
-  .vocab-preposition-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px; }
+  .vocab-family-row { grid-template-columns: 49px minmax(0, 1fr) minmax(0, 1fr) 44px; }
   .vocab-detail-row, .vocab-detail-head { gap: 4px; }
   .vocab-detail-row :is(input:not([type="hidden"]), select) { padding-inline: 5px; font-size: .875rem; }
-  .vocab-remove-row { width: 28px; }
   .vocab-family-part { padding-inline-start: 3px; }
 }
 .toast.vocab-undo {
