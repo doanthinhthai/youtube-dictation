@@ -2,9 +2,17 @@
 
 ## Thứ tự chuyển production sau khi duyệt
 
-1. Hoàn tất checklist và diễn tập khôi phục trên staging. Trong production, chờ các thiết bị đồng bộ dữ liệu offline. Xuất JSON từ vựng và tiến độ theo tài khoản, [sao lưu đúng phạm vi](#sao-lưu-database-auth-và-audio), rồi ghi ID bản Worker đang phục vụ và commit Git tương ứng.
+1. Hoàn tất checklist, [thử nhập JSON và kiểm tra dump staging](#diễn-tập-khôi-phục-trên-staging). Trong production, chờ các thiết bị đồng bộ dữ liệu offline. Tạo và kiểm tra bản sao lưu chính thức trước khi chạy migration hoặc deploy. Ghi ID bản Worker đang phục vụ và commit Git tương ứng. [Quy trình sao lưu production](#sao-lưu-database-auth-và-audio)
 2. Mở **SQL Editor production** và chạy `supabase/vocab-rollout-preflight.sql` ở chế độ chỉ đọc. Đối chiếu `migration_checks` với bảng thứ tự bên dưới. Bỏ qua mọi file đã báo `true`. Mỗi lượt chỉ chạy **một file** đang báo `false`, theo thứ tự và sau khi xác nhận file chưa từng áp dụng dở. Chạy lại preflight ngay sau file đó. Mốc vừa chạy phải chuyển sang `true` trước khi sang file tiếp theo. Khi đủ cả 11 mốc, `vocabulary_compatible` và `all_migrations_present` phải cùng là `true`. Thử tài khoản kho cũ trước khi gọi `dicta_vocab_migrate`.
-3. Kiểm tra **Workers & Pages → youtube-dictation → Settings → Builds** đã kết nối đúng repo, nhánh production là `main` và lệnh deploy là `npx --package wrangler@4.171.0 wrangler deploy`. Để trống lệnh build vì `dist/` đã có sẵn. Khi chủ dự án duyệt, gộp nhánh phát hành vào `main`. Lần deploy đầu đăng ký namespace SQLite `SentenceChecks` qua `v1-sentence-check` và giữ binding `AI` cùng `SENTENCE_GATE`. Production mặc định `DICTA_SENTENCE_AI_PROVIDER=disabled`, nên kiểm tra câu vẫn dùng xử lý tại chỗ. Xác nhận Deployment ID, rồi thử bài nghe mẫu, đăng nhập và `/api/auth/config`. Chỉ đổi biến thành `workers-ai` và deploy cấu hình production sau khi bộ đánh giá staging đạt và được duyệt. [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) · [Migration Durable Object](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/)
+3. Trước bất kỳ lần push nhánh `codex/vocab-*` nào, vào **Workers & Pages → youtube-dictation → Settings → Builds → Branch control** (tài liệu ghi **Build**), kiểm tra đúng repo và **Production branch** là `main`. Bỏ chọn **Enable Preview Builds**, lưu rồi mở lại để kiểm tra. Nếu push rồi, kiểm tra lịch sử build và hủy các build nhánh phụ còn chạy. Thiết lập này vẫn để `main` tự deploy. Kiểm tra **Deploy command** là `npx --package wrangler@4.171.0 wrangler deploy` và để trống **Build command** vì `dist/` đã có sẵn. [Điều khiển nhánh Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/) · [Cấu hình Build](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+
+   Khi **Enable Preview Builds** bật, mỗi push nhánh phụ chạy **Build command** nếu có, rồi chạy **Preview command** đang lưu trong Dashboard. Kiểm tra lệnh thực tế và mục **Set up Worker Previews** để biết Worker dùng chế độ nào. [Build branches](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)
+
+   - **Preview cũ.** Lệnh mặc định trước đây là `npx wrangler versions upload`. Với lệnh đó và cấu hình gốc của Dicta, bản upload dùng binding, biến và secret runtime của Worker production, gồm `SUPABASE_URL`, các key Supabase đã đặt, `AI` và cấu hình rate limit. Nếu bản này chạy được, nó có thể truy cập Supabase production. Lần đưa `SentenceChecks` lên mà `v1-sentence-check` chưa được áp dụng có thể làm upload lỗi vì `versions upload` không áp dụng migration. Workflow Version URLs cũng không tạo URL cho Worker có Durable Object. Migration production cần một lần `wrangler deploy`. [So sánh hai workflow](https://developers.cloudflare.com/workers/previews/compare-workflows/) · [Deployments với Durable Objects](https://developers.cloudflare.com/durable-objects/deployments/durable-object-gradual-deployments/) · [Phiên bản và migration](https://developers.cloudflare.com/workers/platform/infrastructure-as-code/#considerations-with-durable-objects)
+   - **Worker Previews.** Lệnh mặc định là `npx wrangler preview`. Assets và binding `ASSETS` lấy từ nhánh đang build. Runtime dùng `previews.vars` và binding của preview. Repo đặt `SUPABASE_URL=https://dicta-preview.invalid`, tắt AI, khai báo rate limit `21001` và `21002`, và không khai báo `previews.ai`. Secret runtime lấy từ **Previews Base** khi tạo preview hoặc từ thiết lập riêng của preview. Kiểm tra cả hai nơi để chắc không có key hoặc URL production. Với cấu hình repo hiện tại, API Dicta không dùng Supabase production, dù `dist/config.js` vẫn chứa URL production và vì thế đăng nhập preview chưa dùng được. Không đưa key production vào biến build. **Build variables and secrets** là cấu hình của tiến trình build. [Cấu hình Worker Previews](https://developers.cloudflare.com/workers/previews/configuration/) · [Biến và secret khi build](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+   - **Durable Object trong Worker Previews.** Cloudflare dùng class và migration SQLite ở cấp gốc để cấp namespace lưu trữ riêng cho `SentenceChecks` theo từng preview. Repo hiện thiếu `previews.durable_objects.bindings` cho `env.SENTENCE_GATE`. Build có thể phát cảnh báo binding thiếu dù đã phát hành URL. Một preview thành công có thể tạo tài nguyên Durable Object riêng trên Cloudflare. [Tài nguyên và cách ly Previews](https://developers.cloudflare.com/workers/previews/resources/#durable-objects)
+
+   Khi chủ dự án duyệt, gộp nhánh vào `main`. Lần deploy production đầu áp dụng `v1-sentence-check` cho `SentenceChecks`, giữ `AI` và `SENTENCE_GATE`. `DICTA_SENTENCE_AI_PROVIDER=disabled` giữ chấm câu ở chế độ cục bộ. Ghi Deployment ID, thử bài nghe mẫu, đăng nhập và `/api/auth/config`. Chỉ bật `workers-ai` sau khi bộ đánh giá staging đạt và được duyệt. Nếu muốn bật lại build nhánh phụ, với Worker cũ vào **Settings → Builds → Set up Worker Previews → Set up**, rà lệnh, URL, binding và secret thử rồi chọn **Switch to Worker Previews**. Thao tác đổi workflow một chiều. Sau khi xác nhận cấu hình preview phù hợp, chọn lại **Enable Preview Builds** ở **Branch control**, lưu rồi kiểm tra build của lần push thử kế tiếp. [Chuyển sang Worker Previews](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/#existing-workers-connected-to-builds) · [Migration Durable Object](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/)
 4. Dùng tài khoản **chưa migrate** để mở kho cũ, lưu thử từ và luyện nghe. Đối chiếu dữ liệu với nguồn. Khi đạt, chạy report chỉ đọc cho **tài khoản của chủ dự án**, xem trước và sao lưu phương án gộp nếu cần. Chỉ chuyển tài khoản đó. Tải lại và đối chiếu thẻ, số bộ, hạn ôn, nghĩa, họ từ, giới từ và tiến độ nghe riêng.
 5. Dùng thật **2 đến 3 ngày** với tài khoản vừa chuyển. Theo dõi lỗi Worker/PostgREST, độ trễ danh sách và các lượt đến hạn, xung đột trên hai thiết bị, lần thoát khi đang ôn và biên nhận đồng bộ. Chỉ mở rộng theo đợt nhỏ sau khi số liệu ổn định và checklist không có ca chặn. Giữ `value.words` nguyên vẹn qua mọi đợt của lần phát hành này.
 
@@ -110,15 +118,26 @@ Có thể thử A với kho cũ và B đã chuyển. Tài khoản B không có k
 
 ## Worker thử từ nhánh hiện tại
 
-Tại PowerShell trong thư mục repo, trên nhánh rollout đang cần kiểm tra, tạo bản sao chạy thử trong TEMP và đổi cả URL ở frontend lẫn Worker. Trình duyệt chỉ chấp nhận cấu hình Worker khi hai URL khớp.
+Tại PowerShell 7 trong thư mục repo, trên nhánh rollout đang cần kiểm tra, tạo bản sao trong TEMP. Script đổi URL ở frontend lẫn Worker, cấp hai `namespace_id` riêng cho staging và lưu thông tin đối chiếu trong `staging-target.json`. Trình duyệt chỉ chấp nhận cấu hình Worker khi hai URL khớp. Giữ nguyên file đối chiếu và `Test-StagingTarget.ps1` để các lệnh HTTPS dùng lại. Khi đổi project thử hoặc production thay đổi cấu hình đích, tạo bản TEMP mới từ repo đã cập nhật.
 
 ~~~powershell
 $branch = git branch --show-current
 if ($branch -notmatch '^codex/vocab-(library|phase[2-5])$') { throw 'Mở nhánh rollout cần kiểm tra trước' }
 $cfg = Get-Content -Raw wrangler.jsonc | ConvertFrom-Json -AsHashtable
+$productionUrl = $cfg.vars.SUPABASE_URL
 $testUrl = (Read-Host 'URL project Supabase staging').Trim()
-if ($testUrl -notmatch '^https://[a-z0-9-]+\.supabase\.co$' -or $testUrl -eq $cfg.vars.SUPABASE_URL) {
+$supabasePattern = '^https://[a-z0-9-]+\.supabase\.co$'
+if ($productionUrl -cnotmatch $supabasePattern -or $testUrl -cnotmatch $supabasePattern -or $testUrl -eq $productionUrl) {
   throw 'Cần một project staging khác production'
+}
+$reservedIds = @(($cfg.ratelimits + $cfg.previews.ratelimits) | ForEach-Object { [long]$_.namespace_id })
+$stagingIds = @{}
+foreach ($name in @('USERNAME_IP_LIMIT', 'USERNAME_RATE_LIMIT')) {
+  $binding = @($cfg.ratelimits | Where-Object name -CEQ $name)
+  if ($binding.Count -ne 1 -or [long]$binding[0].namespace_id -le 0) { throw "Cần đúng một binding $name trong repo" }
+  do { $id = Get-Random -Minimum 10000 -Maximum 2147483647 }
+  while ($id -in $reservedIds -or [string]$id -in $stagingIds.Values)
+  $binding[0].namespace_id = $stagingIds[$name] = [string]$id
 }
 $stamp = [guid]::NewGuid().ToString('N').Substring(0,8)
 $testFolder = Join-Path ([IO.Path]::GetTempPath()) "dicta-rollout-$stamp"
@@ -132,10 +151,48 @@ if ($cfg.vars.Contains('DICTA_SENTENCE_AI_PROVIDER')) {
   $cfg.vars.DICTA_SENTENCE_GLOBAL_DAILY_LIMIT = '30'
 }
 $cfg | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8 wrangler.jsonc
-(Get-Content -Raw dist/config.js).Replace(
-  (Select-String -Path dist/config.js -Pattern 'https://[a-z0-9-]+\.supabase\.co').Matches[0].Value,
-  $testUrl
-) | Set-Content -Encoding utf8 dist/config.js
+(Get-Content -Raw dist/config.js).Replace($productionUrl, $testUrl) | Set-Content -Encoding utf8 dist/config.js
+@{
+  worker = $cfg.name
+  url = $testUrl
+  productionUrl = $productionUrl
+  reservedIds = $reservedIds
+  stagingIds = $stagingIds
+} | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 staging-target.json
+
+@'
+$ErrorActionPreference = 'Stop'
+$tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).ProviderPath.TrimEnd('\')
+$folder = (Resolve-Path -LiteralPath $PSScriptRoot).ProviderPath.TrimEnd('\')
+$worker = Split-Path -Leaf $folder
+if ((Split-Path -Parent $folder).TrimEnd('\') -ne $tempRoot -or $worker -cnotmatch '^dicta-rollout-[0-9a-f]{8}$') {
+  throw 'Mở đúng thư mục TEMP của staging'
+}
+$expected = Get-Content -Raw -LiteralPath (Join-Path $folder 'staging-target.json') | ConvertFrom-Json -AsHashtable
+$configPath = Join-Path $folder 'wrangler.jsonc'
+$cfg = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json -AsHashtable
+$url = $cfg.vars.SUPABASE_URL
+$frontend = Get-Content -Raw -LiteralPath (Join-Path $folder 'dist/config.js')
+$frontendUrls = @([regex]::Matches($frontend, 'https://[a-z0-9-]+\.supabase\.co') | ForEach-Object Value | Sort-Object -Unique)
+if ($cfg.name -cne $worker -or $worker -cne $expected.worker -or $cfg.route -or $cfg.routes -or
+    $url -cnotmatch '^https://[a-z0-9-]+\.supabase\.co$' -or $url -cne $expected.url -or $url -eq $expected.productionUrl -or
+    $frontendUrls.Count -ne 1 -or $frontendUrls[0] -cne $url) {
+  throw 'Sai tên Worker, có route tùy chỉnh hoặc URL Supabase không khớp staging'
+}
+$seen = @()
+foreach ($name in @('USERNAME_IP_LIMIT', 'USERNAME_RATE_LIMIT')) {
+  $binding = @($cfg.ratelimits | Where-Object name -CEQ $name)
+  if ($binding.Count -ne 1) { throw "Cần đúng một binding $name trong staging" }
+  $id = [string]$binding[0].namespace_id
+  if ($id -cnotmatch '^[1-9][0-9]{0,9}$' -or $id -cne $expected.stagingIds[$name] -or
+      [long]$id -in $expected.reservedIds -or $id -in $seen) {
+    throw "namespace_id staging sai hoặc bị trùng cho $name"
+  }
+  $seen += $id
+}
+@{ configPath = $configPath; config = $cfg }
+'@ | Set-Content -Encoding utf8 Test-StagingTarget.ps1
+$null = & ./Test-StagingTarget.ps1
 ~~~
 
 Tạo .dev.vars **trong thư mục TEMP vừa tạo** bằng trình soạn thảo. Dùng API Keys từ project staging và nhập giá trị thật vào file cục bộ.
@@ -162,13 +219,14 @@ Dùng hai hồ sơ trình duyệt độc lập để thử trên một máy. L�
 
 ### Deploy thử qua HTTPS với quyền giới hạn ở Worker staging
 
-1. Trong Cloudflare Dashboard, tạo một Worker mẫu với đúng tên staging đã sinh trong TEMP, dạng `dicta-rollout-xxxxxxxx`. Trong **Account API tokens**, tạo token thuộc tài khoản với quyền **Editor** chỉ trên Worker staging đó. Giữ nguyên routes và custom domain của production. Nếu dashboard chưa có phạm vi từng Worker, dùng một tài khoản Cloudflare riêng cho staging và token chỉ có quyền trong tài khoản đó, hoặc tiếp tục chạy local.
-2. Trong `wrangler.jsonc` ở TEMP, kiểm tra URL Supabase staging và đặt hai `namespace_id` rate limit khác production. Chạy đoạn dưới tại TEMP. Wrangler dùng token giới hạn quyền thay cho phiên đăng nhập tương tác. Nhập hai key lấy từ **Supabase staging** khi các lệnh `secret put` yêu cầu. [Phân quyền Worker và Wrangler](https://developers.cloudflare.com/workers/authorization/)
+1. Cloudflare hỗ trợ **API token giới hạn theo từng Worker đã tồn tại**. Trong Dashboard, dùng quyền **Workers Admin** cấp sản phẩm để tạo Worker mẫu đúng tên đã sinh trong TEMP, dạng `dicta-rollout-xxxxxxxx`. Sau đó vào **Account API tokens**, gán **Editor** chỉ trên Worker đó để deploy và quản lý secret. Quyền cũ **Workers Scripts Edit** áp dụng cho mọi Worker trong tài khoản. Trên tài khoản hiện có cả staging lẫn production, token cấp tài khoản có thể sửa hoặc triển khai nhầm production. Nếu giao diện chỉ cho chọn phạm vi toàn tài khoản, dùng `wrangler dev --local` cho các lượt thử. Chỉ dùng HTTPS từ máy khi có token giới hạn đích hoặc tài khoản Cloudflare riêng dành cho staging. [Workers roles, scopes và quyền cho Wrangler](https://developers.cloudflare.com/workers/authorization/workers/)
+2. Chạy đoạn dưới tại TEMP. Script dừng trước khi lưu secret hoặc deploy nếu tên Worker, URL Supabase ở hai file hoặc một trong hai ID rate limit sai. Các kiểm tra này bổ trợ cho phạm vi token. Nhập hai key lấy từ **Supabase staging** khi `secret put` yêu cầu.
 
 ~~~powershell
-$configPath = (Resolve-Path wrangler.jsonc).Path
-$workerName = (Get-Content -Raw $configPath | ConvertFrom-Json).name
-if ($workerName -notmatch '^dicta-rollout-[0-9a-f]{8}$') { throw 'Mở thư mục TEMP của staging trước' }
+$stage = & ./Test-StagingTarget.ps1
+if (!$stage) { throw 'Chưa xác minh được đích staging' }
+$configPath = $stage.configPath
+$workerName = $stage.config.name
 $env:CLOUDFLARE_ACCOUNT_ID = (Read-Host 'Cloudflare account ID chứa Worker staging').Trim()
 $env:CLOUDFLARE_API_TOKEN = Read-Host -MaskInput 'Token chỉ được sửa Worker staging'
 try {
@@ -179,6 +237,8 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Chưa lưu được publishable key staging' }
   npx --package wrangler@4.171.0 wrangler secret put SUPABASE_SECRET_KEY --config $configPath --name $workerName
   if ($LASTEXITCODE -ne 0) { throw 'Chưa lưu được secret key staging' }
+  $stage = & ./Test-StagingTarget.ps1
+  if (!$stage -or $stage.config.name -cne $workerName) { throw 'Đích staging thay đổi trước deploy' }
   npx --package wrangler@4.171.0 wrangler deploy --config $configPath --name $workerName
   if ($LASTEXITCODE -ne 0) { throw 'Chưa deploy được Worker staging' }
 } finally {
@@ -192,14 +252,10 @@ try {
 2. Trong PowerShell tại **bản sao TEMP** của staging, chạy đoạn dưới và chọn `workers-ai`. Dùng account ID và token staging như bước deploy HTTPS. Giữ nguyên binding `AI`, `SENTENCE_GATE` và migration `v1-sentence-check`.
 
 ~~~powershell
-$configPath = (Resolve-Path -LiteralPath wrangler.jsonc).ProviderPath
-$tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).ProviderPath.TrimEnd('\')
-$folder = Split-Path -Parent $configPath
-$cfg = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json -AsHashtable
-if ((Split-Path -Parent $folder).TrimEnd('\') -ne $tempRoot -or
-    $cfg.name -notmatch '^dicta-rollout-[0-9a-f]{8}$' -or
-    $cfg.name -ne (Split-Path -Leaf $folder) -or
-    $cfg.vars.DICTA_SENTENCE_GLOBAL_DAILY_LIMIT -ne '30') { throw 'Mở đúng thư mục TEMP của staging' }
+$stage = & ./Test-StagingTarget.ps1
+if (!$stage -or $stage.config.vars.DICTA_SENTENCE_GLOBAL_DAILY_LIMIT -ne '30') { throw 'Kiểm tra đích và trần 30 lượt của staging' }
+$configPath = $stage.configPath
+$cfg = $stage.config
 $provider = (Read-Host 'Nhập workers-ai khi đánh giá, hoặc disabled khi đã xong').Trim()
 if ($provider -cnotin @('workers-ai','disabled')) { throw 'Giá trị provider không hợp lệ' }
 $env:CLOUDFLARE_ACCOUNT_ID = (Read-Host 'Cloudflare account ID của Worker staging').Trim()
@@ -210,6 +266,9 @@ try {
   }
   $cfg.vars.DICTA_SENTENCE_AI_PROVIDER = $provider
   $cfg | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8 -LiteralPath $configPath
+  $stage = & ./Test-StagingTarget.ps1
+  if (!$stage -or $stage.config.name -cne $cfg.name -or
+      $stage.config.vars.DICTA_SENTENCE_GLOBAL_DAILY_LIMIT -ne '30') { throw 'Đích hoặc hạn mức staging thay đổi trước deploy' }
   npx --package wrangler@4.171.0 wrangler deploy --config $configPath --name $cfg.name
   if ($LASTEXITCODE -ne 0) { throw 'Chưa đổi được provider của Worker staging' }
 } finally {
@@ -230,7 +289,16 @@ try {
 
 **File dump có dữ liệu người dùng.** Lưu ngoài repo ở thư mục riêng có kiểm soát truy cập, tránh thư mục dùng chung. `.gitignore` chỉ là lớp bảo vệ phụ. Không dán dump, bản xuất JSON thật, manifest audio hay thông tin kết nối vào chat. Chờ các thiết bị đồng bộ và chọn thời điểm ít ghi để bản dữ liệu, danh sách file và audio nhất quán.
 
-Hai file dump chỉ lấy schema và dữ liệu **`public`**. 13 bảng Dicta gồm:
+**Bản sao lưu chính thức trước deploy production** gồm `dicta-schema.sql`, `dicta-data.sql` và bản base64 `value.words` của các tài khoản chuẩn bị chuyển, gồm tài khoản chủ dự án. Với từng UUID nguồn, chạy câu `SELECT` chỉ đọc trong [Nạp kho cũ](#nạp-kho-cũ-cho-tài-khoản-a) trên production rồi lưu ô `words_b64` vào một file riêng trong thư mục dump. Nếu không có kết quả, ghi nhận tài khoản không có mảng kho cũ. Base64 có thể giải mã thành dữ liệu người dùng. Giữ file như dump và kiểm tra giải mã được thành mảng JSON trước khi chuyển. Dừng nếu tài khoản dự kiến có từ mà kết quả thiếu hoặc không giải mã được.
+
+| Nút trong Cài đặt | `main` trước rollout | Nhánh rollout |
+| --- | --- | --- |
+| **Xuất tiến độ JSON** | Có (`export-state`). | Có. |
+| **Xuất sao lưu từ vựng JSON** | Chưa có. | Có (`export-vocab-backup`), hiện khi đã đăng nhập. |
+
+Sau deploy, dùng hai nút này để lấy bản bổ sung theo tài khoản khi tính năng có sẵn. Bản trước deploy lấy từ database theo các bước dưới đây.
+
+Hai file dump chỉ lấy schema và dữ liệu **`public`**. Sau khi áp dụng đủ migration, 13 bảng Dicta gồm những bảng sau. Bản dump trước rollout chỉ có các bảng đã tồn tại ở thời điểm chụp.
 
 - Bài nghe và tài khoản ứng dụng: `dicta_online_state`, `dicta_online_lessons`, `dicta_online_audio_reservations`, `dicta_online_usernames`, `dicta_online_progress_receipts`.
 - Từ vựng: `dicta_cards`, `dicta_decks`, `dicta_deck_cards`, `dicta_card_schedule`, `dicta_vocab_migrations`, `dicta_vocab_receipts`, `dicta_vocab_merge_plans`, `dicta_vocab_removed_memberships`.
@@ -252,7 +320,40 @@ if ($LASTEXITCODE -ne 0) { throw 'Chưa sao lưu được public data' }
 Get-ChildItem -LiteralPath $backupDir | Select-Object Name, Length
 ~~~
 
-3. **Danh sách audio.** Trong SQL Editor nguồn, chạy truy vấn chỉ đọc dưới đây. Lưu kết quả CSV vào thư mục sao lưu. Giữ nguyên tên object có cả thư mục UUID. Đối chiếu với `audio_path` của bài đã tải xong.
+3. **Kiểm tra dump trước khi tiếp tục.** Mở hai file tại máy để kiểm tra `dicta-schema.sql` có DDL cho `public.dicta_online_state` và `dicta-data.sql` có khối `COPY` cùng các dòng dữ liệu. Khi nguồn đã ngừng ghi, chạy `select count(*) from public.dicta_online_state;` trong SQL Editor của đúng project nguồn. Chạy đoạn PowerShell sau trong phiên vừa dump rồi đối chiếu với số đếm SQL. Nếu bảng có dữ liệu mà số đếm là 0, số đếm lệch hoặc thiếu mốc kết thúc `COPY`, kiểm tra lại ref, lệnh dump và thời điểm chụp trước khi rollout.
+
+~~~powershell
+$schemaDump = Join-Path $backupDir 'dicta-schema.sql'
+$dataDump = Join-Path $backupDir 'dicta-data.sql'
+foreach ($path in @($schemaDump, $dataDump)) {
+  if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
+    throw "File dump thiếu hoặc rỗng: $path"
+  }
+}
+if (!(Select-String -LiteralPath $schemaDump -Quiet -Pattern '^\s*CREATE TABLE\s+(?:IF NOT EXISTS\s+)?"?public"?\."?dicta_online_state"?\s*\(')) {
+  throw 'Dump schema thiếu bảng dicta_online_state'
+}
+$rows = 0
+$inTable = $false
+$complete = $false
+$reader = [IO.File]::OpenText($dataDump)
+try {
+  while ($null -ne ($line = $reader.ReadLine())) {
+    if (!$inTable) {
+      $inTable = $line -match '^\s*COPY\s+"?public"?\."?dicta_online_state"?\s*\(.*\bFROM stdin;\s*$'
+    } elseif ($line -eq '\.') {
+      $complete = $true
+      break
+    } else { $rows++ }
+  }
+} finally {
+  $reader.Dispose()
+}
+if (!$complete) { throw 'Không tìm thấy khối COPY hoàn chỉnh của dicta_online_state' }
+"Số dòng dicta_online_state trong dump = $rows"
+~~~
+
+4. **Danh sách audio.** Trong SQL Editor nguồn, chạy truy vấn chỉ đọc dưới đây. Lưu kết quả CSV vào thư mục sao lưu. Giữ nguyên tên object có cả thư mục UUID. Đối chiếu với `audio_path` của bài đã tải xong.
 
 ~~~sql
 select name as object_path, metadata->>'size' as bytes
@@ -261,12 +362,73 @@ where bucket_id = 'dicta-online-audio'
 order by name;
 ~~~
 
-4. **File audio.** Mở **Storage → Files → dicta-online-audio**, tải bản thử của từng tệp. Lưu nhánh thư mục `<UUID>/<tên file>` như manifest. Với nhiều tệp, dùng công cụ S3 tương thích theo tài liệu Supabase để tải xuống theo bucket và kiểm tra số tệp, đường dẫn, kích thước. Giữ credential Storage ngoài thư mục chia sẻ và log. [Tải bản sao Storage](https://supabase.com/docs/guides/storage/management/download-objects)
-5. **Tài khoản Auth.** Khi cần khôi phục cả dự án, dùng quy trình Supabase dành cho backup và restore Auth. Tài khoản và identities cần giữ UUID gốc để liên kết dữ liệu `public`. Cấu hình email, OAuth, redirect và key staging phải thiết lập riêng. Với bài diễn tập bên dưới, chỉ sao lưu người dùng giả từ nguồn staging. [Khôi phục bằng Supabase CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
+5. **File audio.** Mở **Storage → Files → dicta-online-audio**, tải bản thử của từng tệp. Lưu nhánh thư mục `<UUID>/<tên file>` như manifest. Với nhiều tệp, dùng công cụ S3 tương thích theo tài liệu Supabase để tải xuống theo bucket và kiểm tra số tệp, đường dẫn, kích thước. Giữ credential Storage ngoài thư mục chia sẻ và log. [Tải bản sao Storage](https://supabase.com/docs/guides/storage/management/download-objects)
+6. **Tài khoản Auth.** Khi cần khôi phục cả dự án, dùng quy trình Supabase dành cho backup và restore Auth. Tài khoản và identities cần giữ UUID gốc để liên kết dữ liệu `public`. Cấu hình email, OAuth, redirect và key staging phải thiết lập riêng. Với bài diễn tập bên dưới, chỉ sao lưu người dùng giả từ nguồn staging. [Khôi phục bằng Supabase CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
 
-### Diễn tập khôi phục trên staging sạch
+### Diễn tập khôi phục trên staging
 
-1. **Chuẩn bị nguồn giả.** Trên staging nguồn, dùng tài khoản email thử, tạo ít nhất một bài riêng có audio, luyện và đồng bộ tiến độ, lưu thẻ và bộ. Nếu đã đủ hai project Free hoạt động, chờ bố trí project thử sạch riêng trước khi diễn tập. Giữ bản sao nguồn. Mục tiêu là phục hồi nguồn thử, không sao chép thông tin đăng nhập thật vào staging.
+- **Bắt buộc, nhập JSON.** Trên staging hiện có, tạo tài khoản thử mới với bộ từ trống. Từ tài khoản thử nguồn, xuất sao lưu từ vựng JSON có bộ, thẻ và lịch ôn. Đăng nhập tài khoản trống, mở **Bộ từ → Nhập thẻ**, chọn JSON và bật giữ lịch. Xuất lại dữ liệu để đối chiếu số thẻ, bộ, liên kết và hạn ôn. [Định dạng JSON](docs/vocabulary-import.md)
+- **Bắt buộc, kiểm tra dump.** Dùng tài khoản giả trên staging có dữ liệu đã đồng bộ, sao lưu rồi mở hai file và kiểm tra số dòng `COPY` khớp nguồn theo bước 3 của phần sao lưu. Lặp lại kiểm tra cho bản dump production trước migration. [Quy trình kiểm tra dump](#sao-lưu-database-auth-và-audio)
+- **Tùy chọn, nạp lại bằng `psql`.** Có thể nạp dump dữ liệu vào Docker cục bộ theo mục bên dưới. Nếu muốn chạy đủ quy trình gồm Auth và phát audio từ trình duyệt ở bước 8, cần một Supabase đích sạch. Giữ production, staging nguồn và staging đích cùng hoạt động cần **project Supabase thứ ba**, vượt giới hạn **2 project Free đang hoạt động**. Hai kiểm tra bắt buộc ở trên dùng staging hiện có. [Giới hạn project Free](https://supabase.com/docs/guides/platform/billing-faq#how-many-free-projects-can-i-have)
+
+#### Nạp thử dữ liệu SQL trên PostgreSQL 18.6 cục bộ (tùy chọn)
+
+Dùng bản dump từ staging với tài khoản giả. Trong **SQL Editor của staging nguồn**, lấy UUID của tài khoản có dữ liệu để dựng khóa ngoại trong PostgreSQL cục bộ. Lưu riêng các dòng ở cột `fixture_sql` vào `dicta-auth-ids.sql` cùng thư mục dump, mỗi dòng một lệnh. Chỉ mang UUID sang môi trường thử.
+
+~~~sql
+select format('insert into auth.users(id) values (%L);', id) as fixture_sql
+from auth.users
+order by id;
+~~~
+
+Chạy PowerShell 7 tại repo với Docker Desktop đang mở và image `postgres:18.6` đã có. Script dùng schema Auth/Storage tối giản từ test SQL, dựng 11 migration đúng thứ tự, rồi nạp file `dicta-data.sql` nguyên vẹn. Container chạy cô lập và bị xóa khi dừng.
+
+~~~powershell
+$backupDir = (Read-Host 'Thư mục dump của staging nguồn giả').Trim()
+$dataDump = (Resolve-Path -LiteralPath (Join-Path $backupDir 'dicta-data.sql') -ErrorAction Stop).ProviderPath
+$authIds = (Resolve-Path -LiteralPath (Join-Path $backupDir 'dicta-auth-ids.sql') -ErrorAction Stop).ProviderPath
+$files = @(
+  'online.sql', 'auth.sql', '20261125_progress.sql', '20261125_private_lessons.sql',
+  '20261204_vocabulary.sql', '20261204_vocabulary_rollout.sql', '20261204_vocabulary_library.sql',
+  '20261204_vocabulary_review.sql', '20261204_vocabulary_review_snapshot.sql',
+  '20261204_vocabulary_content_patch.sql', '20261204_vocabulary_letter_review.sql'
+)
+$schemaFiles = @('tests/sql/local-bootstrap.sql') + @($files | ForEach-Object { "supabase/$_" })
+$container = 'dicta-restore-' + [guid]::NewGuid().ToString('N')
+$dbPassword = [guid]::NewGuid().ToString('N')
+docker run --pull=never --detach --rm --name $container --network none -e "POSTGRES_PASSWORD=$dbPassword" postgres:18.6 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Docker chưa chạy hoặc chưa có image postgres:18.6' }
+try {
+  for ($attempt = 0; $attempt -lt 30; $attempt++) {
+    docker exec $container pg_isready -q -h 127.0.0.1 -U postgres
+    if ($LASTEXITCODE -eq 0) { break }
+    Start-Sleep -Seconds 1
+  }
+  if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL cục bộ chưa sẵn sàng' }
+  foreach ($file in $schemaFiles) {
+    docker cp (Resolve-Path -LiteralPath $file -ErrorAction Stop).ProviderPath "${container}:/tmp/current.sql"
+    if ($LASTEXITCODE -ne 0) { throw "Không chép được $file" }
+    docker exec $container psql -X -q -U postgres -v ON_ERROR_STOP=1 -f /tmp/current.sql
+    if ($LASTEXITCODE -ne 0) { throw "Lỗi khi dựng schema từ $file" }
+  }
+  docker cp $authIds "${container}:/tmp/auth-ids.sql"
+  if ($LASTEXITCODE -ne 0) { throw 'Không chép được file UUID' }
+  docker cp $dataDump "${container}:/tmp/data.sql"
+  if ($LASTEXITCODE -ne 0) { throw 'Không chép được file data' }
+  docker exec $container psql -X -q -U postgres -v ON_ERROR_STOP=1 --single-transaction -f /tmp/auth-ids.sql -f /tmp/data.sql
+  if ($LASTEXITCODE -ne 0) { throw 'Khôi phục dữ liệu thất bại' }
+  docker exec $container psql -X -U postgres -v ON_ERROR_STOP=1 -c 'select count(*) as restored_state_rows from public.dicta_online_state;'
+  if ($LASTEXITCODE -ne 0) { throw 'Không đếm được dữ liệu sau khôi phục' }
+} finally {
+  docker stop $container | Out-Null
+}
+~~~
+
+So `restored_state_rows` với số nguồn và khối `COPY`. Có thể chạy thêm các câu đếm ở bước 7 bên dưới trong `try` trước khi dừng container. Lỗi khóa ngoại thường do file UUID thiếu chủ sở hữu trong dump. Bài diễn tập này kiểm tra dump dữ liệu `public` nạp được vào schema của repo. Docker dùng Auth tối giản. Muốn kiểm tra nạp chính file `dicta-schema.sql` có DDL riêng của Supabase, khôi phục Auth thật hoặc phát file audio, dùng quy trình đầy đủ ở phần tiếp theo.
+
+#### Khôi phục toàn project trên Supabase sạch (tùy chọn)
+
+1. **Chuẩn bị nguồn giả.** Trên staging nguồn, dùng tài khoản email thử, tạo ít nhất một bài riêng có audio, luyện và đồng bộ tiến độ, lưu thẻ và bộ. Giữ bản sao nguồn. Dùng một project đích riêng khi có chỗ cho project thứ ba. Dùng tài khoản và audio giả cho toàn bộ bài diễn tập.
 2. **Lấy Auth của nguồn thử.** Trong Dashboard nguồn thử, mở **Connect → Session pooler**. Ở thư mục repo, dùng `$sourceRef` và `$backupDir` từ bản sao lưu staging vừa tạo. Chép Host và Port vào PowerShell rồi chạy lệnh dưới. Nhập mật khẩu database khi terminal yêu cầu. Đích phải có cùng phiên bản schema Auth tương thích. Bản này có thể chứa hash mật khẩu của tài khoản giả, xử lý như file dump riêng.
 
 ~~~powershell
@@ -353,10 +515,10 @@ select (select count(*) from auth.users) as users,
 | 2. Chọn project thử | Supabase Dashboard → **New project** hoặc mở project staging riêng. Xem ref ở **Settings → General**. | Ref khác production và project ở gói Free. | Nếu hết chỗ cho project Free, dùng project staging hiện có hoặc chờ bố trí slot. |
 | 3. Cài schema | Staging → **SQL Editor → New query**. Chạy preflight, từng file trong [bảng 11 file](#supabase-thử-nghiệm), rồi preflight sau mỗi file. | Số mốc tăng từ `0/11` đến `11/11` đối với project trống. | `already exists` báo có đối tượng cũ hoặc chọn nhầm đích. Kiểm tra trước khi chạy lại. |
 | 4. Tạo tài khoản thử | **Authentication → Sign In / Providers → Email** rồi **Users → Add user → Create new user → Auto Confirm User**. Tạo A và B. Nạp fixture `value.words` cho A trước lần đăng nhập đầu. | Hai UUID riêng. A có kho cũ, B dùng kho bảng khi mở app. | Nếu A đã vào app, hãy chọn tài khoản A thử mới để nạp kho cũ. |
-| 5. Tạo bản sao Worker | Chạy đoạn [tạo bản sao TEMP](#worker-thử-từ-nhánh-hiện-tại) tại repo. Vào **Settings → API Keys** của Supabase staging và nhập key vào `.dev.vars` ở TEMP. | Cùng URL staging trong `wrangler.jsonc` và `dist/config.js`. Tên Worker có dạng `dicta-rollout-xxxxxxxx`, AI tắt. | `503` ở `/api/auth/config` thường do thiếu publishable key hoặc URL sai. Khởi động lại Wrangler sau khi sửa `.dev.vars`. |
+| 5. Tạo bản sao Worker | Chạy đoạn [tạo bản sao TEMP](#worker-thử-từ-nhánh-hiện-tại) tại repo. Vào **Settings → API Keys** của Supabase staging và nhập key vào `.dev.vars` ở TEMP. | Hai file cùng URL staging. Worker tên `dicta-rollout-xxxxxxxx`, AI tắt và có hai ID rate limit riêng. | Nếu bước kiểm tra đích dừng, tạo lại bản TEMP từ repo. `503` ở `/api/auth/config` thường do thiếu key hoặc sai URL. |
 | 6. Chạy local | Tại TEMP, chạy `npx --package wrangler@4.171.0 wrangler dev --local --ip 127.0.0.1 --port 8787`. Mở `http://127.0.0.1:8787`. | Trang Dicta mở được. Chạy thử một bài mẫu rồi đăng nhập A và B bằng hai hồ sơ trình duyệt. | Nếu cổng bận, dừng tiến trình thử cũ hoặc dùng cổng khác và cập nhật URL Auth nếu thử OAuth. Nếu đăng nhập lỗi, kiểm tra Email provider, xác nhận email và URL staging. |
 | 7. Thử dữ liệu | Làm [checklist hai tài khoản, hai thiết bị và năm cách ôn](#checklist-supabase-thật). Xuất JSON rồi thử nhập vào tài khoản trống. | Quyền dữ liệu tách đúng, lịch thay đổi đúng phương pháp, nghe và ôn vẫn dùng được khi AI tắt. | Nếu timeout hoặc dữ liệu khác kỳ vọng, giữ bản nháp và thu log đã che ở phần dưới. |
-| 8. Diễn tập phục hồi | [Khôi phục trên staging sạch](#diễn-tập-khôi-phục-trên-staging-sạch) bằng dữ liệu giả. | Đếm khớp, UUID khớp, vị trí nghe mở lại và audio phát được. | Lỗi khóa ngoại thường là UUID Auth thiếu. Bài có nhưng audio không phát thường là path, bucket hoặc policy. |
+| 8. Diễn tập phục hồi | [Mở hai file dump và kiểm tra số dòng](#sao-lưu-database-auth-và-audio) trên dữ liệu giả. Tùy chọn nạp lại dump bằng `psql` trong Docker hoặc trên Supabase đích sạch. | Khối `COPY` đầy đủ và số dòng khớp nguồn. Với full restore, UUID khớp, mở đúng vị trí nghe và phát được audio. | Số dòng lệch cần kiểm tra nguồn và tạo lại dump. Supabase đích sạch là project thứ ba nếu giữ cả hai project đang chạy. |
 | 9. HTTPS và đánh giá AI khi duyệt | Dùng [Worker HTTPS riêng](#deploy-thử-qua-https-với-quyền-giới-hạn-ở-worker-staging). Chỉ bật AI ở [lượt đánh giá](#bật-ai-riêng-cho-lượt-đánh-giá-staging), xem dự toán rồi chạy với `--confirm`. | URL staging đúng Worker. Năm mẫu chèn chỉ dẫn chạy đầu tiên với tệp tiến độ mới. Tắt AI lại sau lượt. | `401` thường do token thử hết hạn. `429` thì dừng và tiếp tục theo cùng tệp sau khi hạn mức được đặt lại. |
 
 ### Gửi log staging đã che thông tin
@@ -508,7 +670,7 @@ SQL cục bộ dùng SET LOCAL ROLE authenticated/anon/service_role để đóng
 
 - [ ] Xác nhận **Cloudflare Workers Free** trong tài khoản quản lý Worker và kiểm tra đồ thị Neurons trước khi chạy đánh giá. Quỹ chung là 10.000 Neurons/ngày. Stage chỉ bật AI sau khi được duyệt. Với tệp tiến độ đánh giá mới, 5 mẫu chèn chỉ dẫn chạy đầu tiên. Có thể duyệt lô `--limit 5` trước, rồi tiếp tục với cùng tệp tiến độ. Script in số mẫu đã chạy theo từng nhóm. Tệp tiến độ từ Phase 4 tiếp tục theo thứ tự ban đầu. [Hạn mức Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/)
 - [ ] Trong Supabase Dashboard, kiểm tra tổ chức chứa production và tổ chức chứa staging ở **Billing**. Chọn Free và giữ tổng số project Free hoạt động trong phạm vi giới hạn **2**. Mở **Reports → Database → Database size** của từng project. Đọc **Database size** thay vì tổng disk (disk có WAL và tệp hệ thống). [Gói Supabase](https://supabase.com/docs/guides/platform/billing-on-supabase) · [Giới hạn 2 project](https://supabase.com/docs/guides/platform/billing-faq) · [Dung lượng database và disk](https://supabase.com/docs/guides/platform/database-size)
-- [ ] **Mỗi tuần và trước migrate**, chờ đồng bộ rồi tải **Cài đặt → Xuất sao lưu từ vựng JSON** và **Xuất tiến độ JSON**. Lưu bản có ngày ở nơi riêng có kiểm soát truy cập. Mở bản xuất để kiểm tra accountId, số thẻ và vài lịch ôn. Free không có lịch backup tự động có thể quản lý từ dashboard. JSON là bản xuất cấp ứng dụng. Sao lưu toàn dự án bằng database dump và sao chép audio trong Storage theo [runbook Phase 1](VOCAB-PHASE-1.md) khi cần khôi phục cả dự án. [Supabase Database Backups](https://supabase.com/docs/guides/platform/backups)
+- [ ] **Trước deploy hoặc chạy migration**, tạo dump schema/data và bản base64 kho cũ theo quy trình trên. Sau deploy, tải bản JSON bổ sung theo tài khoản khi tính năng có sẵn. Lưu bản có ngày ở nơi kiểm soát truy cập và đối chiếu số thẻ, bộ, vài hạn ôn. Với bản sao định kỳ hoặc phục hồi toàn project, lên lịch dump và lưu cả Auth, danh sách và file audio khi cần. [Quy trình sao lưu](#sao-lưu-database-auth-và-audio) · [Supabase Database Backups](https://supabase.com/docs/guides/platform/backups)
 - [ ] **Thử khôi phục** trên tài khoản staging sạch. Mở **Bộ từ → Nhập thẻ**, chọn JSON rồi bật giữ lịch. Với hơn 5.000 thẻ, xác nhận từng phần. Xuất lại để so số thẻ, bộ, liên kết, nội dung và hạn ôn theo checklist. Kiểm tra tệp tiến độ riêng và bản database/Storage nếu đang phục hồi toàn bộ project. [Định dạng và quy trình nhập JSON](docs/vocabulary-import.md)
 - [ ] **Khi sắp tạm dừng do không hoạt động**, mở project trong Dashboard và sử dụng thường xuyên bằng app thật. Supabase có thể tạm dừng project Free ít hoạt động trong 7 ngày. Mức hoạt động thấp có thể vẫn bị tạm dừng. Theo dõi email của chủ project. Khi bị **Paused**, mở đúng tổ chức và project, bấm **Resume project** và xác nhận. Xem hạn khôi phục trong project. Theo tài liệu hiện hành, **Resume** trong Studio có cửa sổ tới một năm. Nếu hết hạn, tải backup và Storage được cung cấp trong project trước khi tạo project mới và khôi phục. [Tạm dừng và mở lại project Free](https://supabase.com/docs/guides/platform/free-project-pausing) · [Khôi phục sang project mới](https://supabase.com/docs/guides/platform/migrating-within-supabase/dashboard-restore)
 - [ ] **Dung lượng tăng** đến hơn **250 MB** (50% của 500 MB) hoặc sau **6 tháng**, tùy mốc nào tới trước, thì xem lại báo cáo dung lượng và đo bảng biên nhận. Giữ bản nháp [dọn biên nhận 90 ngày](supabase/proposals/vocabulary_receipt_retention.sql) ngoài lần phát hành này. Trước khi duyệt cần chốt cách xử lý hàng đợi offline quá 90 ngày, thao tác phụ thuộc biên nhận cũ và cách chứng minh replay không ghi trùng sau dọn. Dọn thẻ đã xóa mềm là việc khác. Chỉ sau khi được duyệt, bật `pg_cron`, dùng `supabase/vocabulary-maintenance.sql` và kiểm tra `cron.job`, `cron.job_run_details` theo [runbook Phase 1](VOCAB-PHASE-1.md).
