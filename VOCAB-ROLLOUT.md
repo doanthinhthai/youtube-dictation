@@ -136,7 +136,7 @@ Có thể thử A với kho cũ và B đã chuyển. Tài khoản B không có k
 
 ## Worker thử từ nhánh hiện tại
 
-Tại PowerShell 7 trong thư mục gốc repo, chọn `rollout` để lấy commit hiện tại của nhánh rollout, hoặc `main` để lấy commit từ nhánh `main` cục bộ mà không đổi nhánh đang mở. Cả hai lựa chọn lấy các file đã commit, ghi SHA dùng thử, đổi URL ở frontend lẫn Worker, và cấp hai `namespace_id` riêng cho staging. Trình duyệt chỉ chấp nhận cấu hình Worker khi hai URL khớp. Giữ nguyên `staging-target.json` và `Test-StagingTarget.ps1` để các lệnh HTTPS dùng lại. Khi cần kiểm tra commit hoặc project khác, tạo bản TEMP mới.
+Tại PowerShell 7 trong thư mục gốc repo, chọn `rollout` để lấy commit hiện tại của nhánh rollout, hoặc `main` để lấy commit từ nhánh `main` cục bộ mà không đổi nhánh đang mở. Cả hai lựa chọn lấy các file đã commit, ghi SHA dùng thử, đổi URL ở frontend, Worker và Content-Security-Policy (CSP) của bản thử, rồi cấp hai `namespace_id` riêng cho staging. URL trong frontend và Worker phải khớp. CSP trong dist/_headers cũng phải cho phép chính URL staging ở connect-src và media-src để đăng nhập và phát audio. Giữ nguyên `staging-target.json` và `Test-StagingTarget.ps1` để các lệnh HTTPS dùng lại. Khi cần kiểm tra commit hoặc project khác, tạo bản TEMP mới.
 
 ~~~powershell
 $source = (Read-Host 'Nguồn code: rollout hoặc main [mặc định rollout]').Trim().ToLowerInvariant()
@@ -189,6 +189,7 @@ if ($cfg.vars.Contains('DICTA_SENTENCE_AI_PROVIDER')) {
 }
 $cfg | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8 wrangler.jsonc
 (Get-Content -Raw dist/config.js).Replace($productionUrl, $testUrl) | Set-Content -Encoding utf8 dist/config.js
+(Get-Content -Raw -LiteralPath dist/_headers).Replace($productionUrl, $testUrl) | Set-Content -Encoding utf8 -LiteralPath dist/_headers
 @{
   worker = $cfg.name
   url = $testUrl
@@ -217,6 +218,13 @@ if ($cfg.name -cne $worker -or $worker -cne $expected.worker -or $cfg.route -or 
     $url -cnotmatch '^https://[a-z0-9-]+\.supabase\.co$' -or $url -cne $expected.url -or $url -in $expected.productionUrls -or
     $frontendUrls.Count -ne 1 -or $frontendUrls[0] -cne $url) {
   throw 'Sai tên Worker, có route tùy chỉnh hoặc URL Supabase không khớp staging'
+}
+$assetHeaders = Get-Content -Raw -LiteralPath (Join-Path $folder 'dist/_headers')
+foreach ($directive in @('connect-src', 'media-src')) {
+  $sources = [regex]::Match($assetHeaders, "(?:^|;)\s*$directive\s+([^;\r\n]+)").Groups[1].Value -split '\s+'
+  if ($sources -cnotcontains $url -or @($sources | Where-Object { $_ -in $expected.productionUrls }).Count) {
+    throw "CSP $directive phải cho phép URL staging và loại URL production"
+  }
 }
 $seen = @()
 foreach ($name in @('USERNAME_IP_LIMIT', 'USERNAME_RATE_LIMIT')) {
@@ -578,7 +586,7 @@ select (select count(*) from auth.users) as users,
 | 2. Chọn project thử | Supabase Dashboard → **New project** hoặc mở project staging riêng. Xem ref ở **Settings → General**. | Ref khác production và project ở gói Free. | Nếu hết chỗ cho project Free, dùng project staging hiện có hoặc chờ bố trí slot. |
 | 3. Cài schema | Staging → **SQL Editor → New query**. Chạy preflight, từng file trong [bảng 11 file](#supabase-thử-nghiệm), rồi preflight sau mỗi file. | Số mốc tăng từ `0/11` đến `11/11` đối với project trống. | `already exists` báo có đối tượng cũ hoặc chọn nhầm đích. Kiểm tra trước khi chạy lại. |
 | 4. Tạo tài khoản thử | **Authentication → Sign In / Providers → Email** rồi **Users → Add user → Create new user → Auto Confirm User**. Tạo A và B. Nạp fixture `value.words` cho A trước lần đăng nhập đầu. | Hai UUID riêng. A có kho cũ, B dùng kho bảng khi mở app. | Nếu A đã vào app, hãy chọn tài khoản A thử mới để nạp kho cũ. |
-| 5. Tạo bản sao Worker | Chạy đoạn [tạo bản sao TEMP](#worker-thử-từ-nhánh-hiện-tại) tại repo. Vào **Settings → API Keys** của Supabase staging và nhập key vào `.dev.vars` ở TEMP. | Hai file cùng URL staging. Worker tên `dicta-rollout-xxxxxxxx`, AI tắt và có hai ID rate limit riêng. | Nếu bước kiểm tra đích dừng, tạo lại bản TEMP từ repo. `503` ở `/api/auth/config` thường do thiếu key hoặc sai URL. |
+| 5. Tạo bản sao Worker | Chạy đoạn [tạo bản sao TEMP](#worker-thử-từ-nhánh-hiện-tại) tại repo. Vào **Settings → API Keys** của Supabase staging và nhập key vào `.dev.vars` ở TEMP. | Frontend, Worker và CSP cùng URL staging. Worker tên `dicta-rollout-xxxxxxxx`, AI tắt và có hai ID rate limit riêng. | Nếu bước kiểm tra đích dừng, tạo lại bản TEMP từ repo. `503` ở `/api/auth/config` thường do thiếu key hoặc sai URL. |
 | 6. Chạy local | Tại TEMP, chạy `npx --package wrangler@4.171.0 wrangler dev --local --ip 127.0.0.1 --port 8787`. Mở `http://127.0.0.1:8787`. | Trang Dicta mở được. Chạy thử một bài mẫu rồi đăng nhập A và B bằng hai hồ sơ trình duyệt. | Nếu cổng bận, dừng tiến trình thử cũ hoặc dùng cổng khác và cập nhật URL Auth nếu thử OAuth. Nếu đăng nhập lỗi, kiểm tra Email provider, xác nhận email và URL staging. |
 | 7. Thử dữ liệu | Làm [checklist hai tài khoản, hai thiết bị và năm cách ôn](#checklist-supabase-thật). Xuất JSON rồi thử nhập vào tài khoản trống. | Quyền dữ liệu tách đúng, lịch thay đổi đúng phương pháp, nghe và ôn vẫn dùng được khi AI tắt. | Nếu timeout hoặc dữ liệu khác kỳ vọng, giữ bản nháp và thu log đã che ở phần dưới. |
 | 8. Diễn tập phục hồi | [Mở hai file dump và kiểm tra số dòng](#sao-lưu-database-auth-và-audio) trên dữ liệu giả. Tùy chọn nạp lại dump bằng `psql` trong Docker hoặc trên Supabase đích sạch. | Khối `COPY` đầy đủ và số dòng khớp nguồn. Với full restore, UUID khớp, mở đúng vị trí nghe và phát được audio. | Số dòng lệch cần kiểm tra nguồn và tạo lại dump. Supabase đích sạch là project thứ ba nếu giữ cả hai project đang chạy. |
