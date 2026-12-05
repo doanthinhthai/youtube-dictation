@@ -152,8 +152,8 @@ export function createProgressQueue(storage, slot = crypto.randomUUID()) {
     recordChange(accountId, change) {
       recordChanges(accountId, [change]);
     },
-    async flushProgress(accountId, send) {
-      const queue = pending(accountId);
+    async flushProgress(accountId, send, accepts = () => true) {
+      const queue = pending(accountId).filter(accepts);
       while (queue.length) {
         const batch = takeBatch(queue);
         const acknowledged = new Set(await send(batch));

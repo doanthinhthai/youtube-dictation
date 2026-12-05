@@ -1,0 +1,31 @@
+{
+  "format": "dicta-vocabulary",
+  "version": 1,
+  "cards": [
+    {
+      "id": "sample-apply",
+      "word": "apply",
+      "partOfSpeech": "verb",
+      "note": "ứng tuyển",
+      "context": "Apply online.",
+      "kind": "word",
+      "family": [
+        { "word": "applicant", "part": "noun", "note": "ứng viên" }
+      ],
+      "prepositions": [
+        { "prompt": "apply ___ a job", "answer": "for", "phrase": "apply for a job", "meaning": "ứng tuyển một vị trí" }
+      ]
+    }
+  ],
+  "decks": [
+    { "id": "hiring", "name": "Tuyển dụng", "kind": "user", "sortOrder": 0 },
+    { "id": "office", "name": "Văn phòng", "kind": "user", "sortOrder": 1 }
+  ],
+  "memberships": [
+    { "cardId": "sample-apply", "deckId": "hiring" },
+    { "cardId": "sample-apply", "deckId": "office" }
+  ],
+  "schedules": [
+    { "cardId": "sample-apply", "level": 3, "due": "2027-01-02", "lastReviewed": "2026-12-31" }
+  ]
+}

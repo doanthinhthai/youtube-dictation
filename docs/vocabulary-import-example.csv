@@ -1,0 +1,3 @@
+word,part,meaning,example,deck,family,prepositions
+apply,verb,ứng tuyển,Apply online.,Tuyển dụng,"[{""word"":""applicant"",""part"":""noun"",""note"":""ứng viên""}]","[{""prompt"":""apply ___ a job"",""answer"":""for"",""phrase"":""apply for a job"",""meaning"":""ứng tuyển một vị trí""}]"
+agenda,noun,chương trình cuộc họp,"Review the budget, then set the agenda.",Văn phòng,,

@@ -1,0 +1,16 @@
+.vr-sentence, .vr-sentence-save { display: grid; min-inline-size: 0; gap: 10px; }
+.vr-sentence-reference { padding: 8px 12px; border: 1px solid var(--vlib-line); border-radius: 10px; }
+.vr-sentence-reference summary { min-block-size: 44px; align-content: center; cursor: pointer; }
+.vr-sentence-reference p, .vr-sentence-result p, .vr-sentence-ai li { overflow-wrap: anywhere; }
+.vr-sentence textarea { min-block-size: 108px; resize: vertical; }
+.vr-sentence-problem:not(:empty), .vr-sentence-result:not(:empty) {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--vlib-soft);
+}
+.vr-sentence-problem:not(:empty) { color: var(--vlib-red); }
+.vr-sentence-ai { display: grid; min-inline-size: 0; gap: 6px; }
+.vr-sentence-ai ul { margin: 0; padding-inline-start: 1.3em; }
+.vr-sentence-save { margin-block-start: 6px; justify-items: start; }

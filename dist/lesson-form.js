@@ -1,7 +1,7 @@
 import { audioMime, parseLessonInput, parseYouTubeId } from './lesson-input.js';
 
 const formHTML = [
-  '<div class="modal-head"><h2>Thêm bài riêng</h2>',
+  '<div class="modal-head"><h2 id="dicta-modal-heading">Thêm bài riêng</h2>',
   '<button class="icon-btn" type="button" data-action="close-modal" aria-label="Đóng">×</button></div>',
   '<form class="modal-body private-lesson-form" novalidate>',
   '<label class="field">Tên bài<input name="title" maxlength="160" required></label>',

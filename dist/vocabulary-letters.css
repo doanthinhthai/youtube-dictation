@@ -1,0 +1,32 @@
+.vr-letters { display: grid; min-inline-size: 0; gap: 14px; }
+.vr-letters:focus-visible { outline: 2px solid #547b60; outline-offset: 3px; }
+.vr-letters > h3 { overflow-wrap: anywhere; }
+.vr-letter-board, .vr-letter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vr-letter-board { padding: 8px; border: 1px solid var(--vlib-line); border-radius: 10px; }
+.vr-letter-group { min-inline-size: 0; }
+.vr-letter-tile {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--vlib-line);
+  border-radius: 8px;
+  background: var(--vlib-surface);
+  color: var(--vlib-ink);
+  font: inherit;
+  font-weight: 700;
+}
+button.vr-letter-tile:not(:disabled) { cursor: pointer; }
+button.vr-letter-tile:disabled { opacity: .65; }
+.vr-letter-empty { background: var(--vlib-soft); color: var(--vlib-muted); }
+.vr-letter-placed { background: var(--vlib-soft); }
+.vr-letter-separator { min-inline-size: .5rem; white-space: pre; }
+.vr-letters-shake { animation: vr-letter-shake .24s ease-in-out; }
+@keyframes vr-letter-shake {
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vr-letters-shake { animation: none; }
+}

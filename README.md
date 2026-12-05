@@ -4,10 +4,27 @@ Web luyện nghe TOEIC đã đóng gói trong `dist/`. Giao diện và bài mẫ
 file tĩnh. Người học có thể luyện bài mẫu ngay. Supabase Auth dùng cho
 đăng nhập, tiến độ theo tài khoản và bài riêng.
 
+## Chạy và kiểm tra
+
+- Repo phát hành trực tiếp các file ES module, CSS và JSON trong `dist/`. Dùng Worker local theo hướng dẫn tạo bản sao TEMP trong [runbook rollout](VOCAB-ROLLOUT.md#worker-thử-từ-nhánh-hiện-tại). Bản sao hướng tới Supabase staging và tắt AI. Mở `http://127.0.0.1:8787` sau khi `wrangler dev --local` chạy. Workers Secrets của staging nằm trong `.dev.vars` riêng, ngoài Git.
+- Chạy `node --test` bằng Node.js 24. Để chạy SQL, dùng `pwsh -NoProfile -File tests/run-vocabulary-sql.ps1` với Docker và image PostgreSQL 18.6 có sẵn. Thêm `-Benchmark` để đo SQL và dung lượng với dữ liệu giả. Khi có Wrangler, đóng gói kiểm tra bằng `npx --package wrangler@4.171.0 wrangler deploy --dry-run`. Để phát hành thực tế, làm theo [thứ tự sao lưu, schema và deploy](VOCAB-ROLLOUT.md#thứ-tự-chuyển-production-sau-khi-duyệt).
+
+## Từ vựng và cấu hình
+
+| Phần | Vị trí và cấu trúc |
+| --- | --- |
+| Nội dung và lịch | Supabase `dicta_cards` giữ từ, nghĩa, ví dụ, họ từ và giới từ. `dicta_card_schedule` giữ level, ngày đến hạn và ngày ôn gần nhất. Nội dung và lịch có phiên bản riêng. |
+| Bộ và đồng bộ | `dicta_decks` và `dicta_deck_cards` giữ bộ và liên kết nhiều-nhiều. `dicta_vocab_receipts` nhận diện thao tác đã ghi. `dicta_vocab_migrations.active` điều khiển kho đang dùng. `dicta_online_state.value.words` giữ nguồn cũ trong đợt này. |
+| Trình duyệt | Các mô-đun `dist/vocabulary-*.js` lo giao diện, lịch ôn, nhập/xuất và đồng bộ. IndexedDB chứa cache thư viện, phiên ôn và kế hoạch nhập theo tài khoản. Local storage giữ hàng đợi đồng bộ. Dữ liệu khách được xử lý riêng trước khi nhập vào tài khoản. |
+| Ngưỡng ứng dụng | Xem `dist/vocabulary-io.js` cho giới hạn 5.000 dòng nhập, `dist/vocabulary.js` cho sổ tay khách và `supabase/20261204_vocabulary.sql` cho giới hạn 20.000 thẻ mỗi tài khoản. |
+| Worker | `wrangler.jsonc` khai báo entry `worker/auth.mjs`, tài nguyên tĩnh `dist/`, URL Supabase, binding `AI`, Durable Object `SENTENCE_GATE` và thông số AI. `dist/config.js` dùng cùng URL Supabase. AI mặc định tắt. Khi bật, production giới hạn 100 lần gọi model/ngày và staging dùng 30 trong bản sao TEMP. Hạn mức từng người và model ghim cũng nằm trong cấu hình Wrangler. |
+
+Để bổ sung bộ mẫu, khai báo bộ với ID ổn định trong `dist/data/builtin/vocabulary.json`, thêm các thẻ có ID duy nhất vào `cards`, rồi thêm `memberships` nối `cardId` và `deckId`. Giữ `format` là `dicta-vocabulary` và `version` là `1`. Kiểm tra qua **Bộ từ → Thêm bộ mẫu vào thư viện**, thêm hai lần và đối chiếu số thẻ. Muốn thêm bộ cá nhân, mở **Nhập thẻ** và dùng JSON với `cards`, `decks`, `memberships` và `schedules` tùy chọn. [Định dạng CSV và JSON](docs/vocabulary-import.md) · [JSON mẫu](docs/vocabulary-import-example.json)
+
 ## Kích hoạt đăng nhập trên bản Cloudflare Workers
 
-1. Trong Supabase SQL Editor, chạy `supabase/online.sql` rồi
-   `supabase/auth.sql`. Hai file có thể chạy lại. Giữ **Confirm email**
+1. Trong Supabase SQL Editor, áp dụng [các file theo thứ tự trong runbook](VOCAB-ROLLOUT.md#supabase-thử-nghiệm).
+   Giữ **Confirm email**
    bật trong cài đặt Email. Để mở đăng ký mới, bật **Allow new users
    to sign up**. Nếu dùng email xác nhận cho nhiều người, cấu hình SMTP
    riêng theo hướng dẫn Supabase. Với vài người thử, có thể tạo tài khoản
@@ -25,9 +42,9 @@ file tĩnh. Người học có thể luyện bài mẫu ngay. Supabase Auth dùn
      `sb_secret_`. Worker giữ khóa này để tra cứu tên người dùng.
      Giữ nó ngoài Git, `dist/` và chat.
 4. Trong phần **Builds** của Worker, để Build command trống và dùng
-   Deploy command `npx wrangler deploy`. Repo có cấu hình
+   Deploy command `npx --package wrangler@4.171.0 wrangler deploy`. Repo có cấu hình
    `wrangler.jsonc` cho Worker `youtube-dictation` và thư mục
-   `dist/`. Push lên `main` để deploy bản mới.
+   `dist/`. Nhánh `main` phát hành tự động khi đã cấu hình Git integration.
 5. Vào [Google Cloud Console](https://console.cloud.google.com/), cấu
    hình consent screen và tạo OAuth client loại **Web application**.
    Authorized redirect URI là

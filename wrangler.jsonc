@@ -6,11 +6,21 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/auth/*", "/api/lessons", "/api/lessons/*"]
+    "run_worker_first": ["/api/auth/*", "/api/lessons", "/api/lessons/*", "/api/check-sentence"]
   },
+  "ai": { "binding": "AI" },
+  "durable_objects": {
+    "bindings": [{ "name": "SENTENCE_GATE", "class_name": "SentenceChecks" }]
+  },
+  "migrations": [{ "tag": "v1-sentence-check", "new_sqlite_classes": ["SentenceChecks"] }],
   "vars": {
     "SUPABASE_URL": "https://fejklynoerubxjohijyy.supabase.co",
-    "DICTA_ACCOUNT_AUDIO_LIMIT_BYTES": "30000000"
+    "DICTA_ACCOUNT_AUDIO_LIMIT_BYTES": "30000000",
+    "DICTA_SENTENCE_AI_PROVIDER": "disabled",
+    "DICTA_SENTENCE_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "DICTA_SENTENCE_USER_DAILY_LIMIT": "30",
+    "DICTA_SENTENCE_USER_MINUTE_LIMIT": "5",
+    "DICTA_SENTENCE_GLOBAL_DAILY_LIMIT": "100"
   },
   "ratelimits": [
     {
@@ -27,7 +37,8 @@
   "previews": {
     "vars": {
       "SUPABASE_URL": "https://dicta-preview.invalid",
-      "DICTA_ACCOUNT_AUDIO_LIMIT_BYTES": "30000000"
+      "DICTA_ACCOUNT_AUDIO_LIMIT_BYTES": "30000000",
+      "DICTA_SENTENCE_AI_PROVIDER": "disabled"
     },
     "ratelimits": [
       {

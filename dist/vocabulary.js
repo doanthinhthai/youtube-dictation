@@ -3,6 +3,23 @@ import { dayKey, tokens } from './core.js';
 import { toeicDetails } from './vocabulary-details.js';
 
 const intervals = [3, 7, 14, 30, 30];
+export const guestVocabularyCardLimit = 150;
+const guestVocabularyByteLimit = 1024 * 1024;
+
+export function assertGuestVocabularyLimit(previous, next) {
+  const activeCount = words => words.filter(card => !card.deletedAt).length;
+  const previousCount = activeCount(previous);
+  const nextCount = activeCount(next);
+  if (nextCount > guestVocabularyCardLimit && nextCount > previousCount) {
+    throw new Error(`Sổ tay khách chứa tối đa ${guestVocabularyCardLimit} thẻ. Hãy đăng nhập để lưu thêm thẻ.`);
+  }
+  if (nextCount < previousCount) return;
+  const encoder = new TextEncoder();
+  const nextBytes = encoder.encode(JSON.stringify(next)).byteLength;
+  if (nextBytes > guestVocabularyByteLimit && nextBytes > encoder.encode(JSON.stringify(previous)).byteLength) {
+    throw new Error('Sổ tay khách đã gần đầy. Hãy đăng nhập để lưu thêm.');
+  }
+}
 
 export function wordKey(value) {
   return String(value ?? '').normalize('NFKC').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
@@ -25,9 +42,9 @@ export function wordDetails(entry) {
   };
 }
 
-export function levelPrompts(entry) {
+export function levelPrompts(entry, { partial = false } = {}) {
   const { family, prepositions } = wordDetails(entry);
-  if (!String(entry.note ?? '').trim() || !tokens(entry.word).length || !family.length || !prepositions.length) return [];
+  if (!String(entry.note ?? '').trim() || !tokens(entry.word).length || (!partial && (!family.length || !prepositions.length))) return [];
   return [
     { group: 'word', question: entry.note, answer: entry.word },
     ...family.map(item => ({ group: 'family', question: item.note, part: item.part, answer: item.word })),
@@ -44,8 +61,8 @@ export function reviewQueue(words, mode, today = dayKey()) {
   }).map(word => word.id);
 }
 
-export function gradeLevelReview(entry, answers, date = new Date()) {
-  const prompts = levelPrompts(entry);
+export function gradeLevelReview(entry, answers, date = new Date(), options) {
+  const prompts = levelPrompts(entry, options);
   if (!prompts.length) return null;
   const checks = prompts.map((prompt, index) => ({
     ...prompt,
@@ -143,6 +160,10 @@ export function wordType(entry) {
   return wordKey(entry.word).includes(' ') ? 'phrase' : 'word';
 }
 
+export function vocabularyIdentity(entry) {
+  return JSON.stringify([wordKey(entry.word), wordKey(entry.partOfSpeech || wordType(entry)), wordKey(entry.note)]);
+}
+
 export const toeicDecks = [
   { id: 'office', topic: 'Văn phòng', entries: [
     ['meet a deadline', 'Hoàn thành đúng hạn', 'We may need another designer to meet the deadline.', 'collocation'],
@@ -187,9 +208,10 @@ export const toeicDecks = [
   entries: deck.entries.map(([word, note, context, kind]) => ({ word, note, context, kind, topic: deck.topic, source: 'toeic', ...toeicDetails.get(word) })),
 }));
 
-export function newDeckWords(deck, savedWords) {
-  const saved = new Set(savedWords.map(entry => wordKey(entry.word)));
-  return deck.entries.filter(entry => !saved.has(wordKey(entry.word)));
+export function newDeckWords(deck, savedWords, { bySense = false } = {}) {
+  const identity = bySense ? vocabularyIdentity : entry => wordKey(entry.word);
+  const saved = new Set(savedWords.filter(entry => !entry.deletedAt).map(identity));
+  return deck.entries.filter(entry => !saved.has(identity(entry)));
 }
 
 const searchable = value => String(value ?? '').normalize('NFD').toLowerCase().replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();

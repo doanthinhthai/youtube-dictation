@@ -8,7 +8,7 @@ const passwordField = create => `<div class="field"><label for="dicta-password">
 
 function modal(title, content) {
   const dialog = document.querySelector('#modal');
-  dialog.innerHTML = `<div class="modal-head"><h2>${e(title)}</h2><button class="icon-btn" data-action="close-modal" aria-label="Đóng">×</button></div><div class="modal-body">${content}<p class="small muted dicta-auth-status" role="status"></p></div>`;
+  dialog.innerHTML = `<div class="modal-head"><h2 id="dicta-modal-heading">${e(title)}</h2><button class="icon-btn" data-action="close-modal" aria-label="Đóng">×</button></div><div class="modal-body">${content}<p class="small muted dicta-auth-status" role="status"></p></div>`;
   if (!dialog.open) dialog.showModal();
   return dialog;
 }

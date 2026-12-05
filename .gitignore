@@ -21,3 +21,10 @@ coverage/
 .vercel/.wrangler/
 .dev.vars*
 .env*
+
+# Private database exports and diagnostic captures
+/private-backup/
+/dicta-schema*.sql
+/dicta-data*.sql
+/dicta-auth-fixtures*.sql
+*.har

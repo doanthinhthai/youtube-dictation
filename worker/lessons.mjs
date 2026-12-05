@@ -1,9 +1,10 @@
+import { SessionError, accountIdPattern, hasSupabaseAuth, verifiedAccountId } from './session.mjs';
+
 const bucket = 'dicta-online-audio';
 const accountLimit = 30000000;
 const fileLimit = 47185920;
 const identifier = /^[a-zA-Z0-9_-]{1,100}$/;
 const videoId = /^[\w-]{11}$/;
-const userId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const media = {
   'audio/mpeg': 'mp3',
   'audio/mp4': 'm4a',
@@ -89,24 +90,6 @@ function validateSegments(segments) {
   });
 }
 
-async function getActor(request, env) {
-  const token = request.headers.get('Authorization');
-  if (!/^Bearer [A-Za-z0-9._-]+$/.test(token ?? '') || token.length > 12000) {
-    throw new LessonError(401, 'Hãy đăng nhập để quản lý bài cá nhân.');
-  }
-  const login = await fetch(env.SUPABASE_URL + '/auth/v1/user', {
-    headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: token },
-    redirect: 'error', signal: AbortSignal.timeout(8000),
-  });
-  if (!login.ok) {
-    if (login.status >= 500) throw new LessonError(503, 'Tạm thời chưa xác minh được tài khoản.');
-    throw new LessonError(401, 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.');
-  }
-  const { id } = await login.json();
-  if (!userId.test(id || '')) throw new LessonError(401, 'Phiên đăng nhập không hợp lệ.');
-  return id;
-}
-
 async function rpc(env, name, args) {
   const result = await fetch(env.SUPABASE_URL + '/rest/v1/rpc/dicta_online_' + name, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
@@ -124,7 +107,7 @@ async function create(request, env, owner) {
   const draft = await readJSON(request);
   const title = typeof draft?.title === 'string' ? draft.title.trim() : '';
   const transcript = typeof draft?.transcript === 'string' ? draft.transcript.trim() : '';
-  if (!userId.test(draft?.id ?? '') || !title || title.length > 160 || !transcript || transcript.length > 125000) {
+  if (!accountIdPattern.test(draft?.id ?? '') || !title || title.length > 160 || !transcript || transcript.length > 125000) {
     throw invalid('Kiểm tra tên bài và lời thoại.');
   }
   const segments = validateSegments(draft.segments);
@@ -235,15 +218,13 @@ export async function handleLessons(request, env, url) {
   try {
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) throw new LessonError(403, 'Yêu cầu cần được gửi từ Dicta.');
-    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.SUPABASE_URL ?? '') ||
-        !/^sb_publishable_[\w-]+$/.test(env.SUPABASE_PUBLISHABLE_KEY ?? '') ||
-        !/^sb_secret_[\w-]+$/.test(env.SUPABASE_SECRET_KEY ?? '')) {
+    if (!hasSupabaseAuth(env) || !/^sb_secret_[\w-]+$/.test(env.SUPABASE_SECRET_KEY ?? '')) {
       throw new LessonError(503, 'Lưu bài riêng chưa được cấu hình.');
     }
     const path = url.pathname.split('/').slice(3);
     const id = path[0];
     if (id && !identifier.test(id)) throw new LessonError(404, 'Không tìm thấy bài.');
-    const owner = await getActor(request, env);
+    const owner = await verifiedAccountId(request, env, 'Hãy đăng nhập để quản lý bài cá nhân.');
     const args = { p_user: owner, p_id: id };
     if (request.method === 'POST' && path.length === 1 && id === 'recover') {
       const targets = await rpc(env, 'reconcile_uploads', { p_user: owner });
@@ -267,6 +248,7 @@ export async function handleLessons(request, env, url) {
     throw new LessonError(405, 'Thao tác bài luyện không hợp lệ.');
   } catch (error) {
     if (error instanceof LessonError) return reply({ error: error.message, code: error.code }, error.status);
+    if (error instanceof SessionError) return reply({ error: error.message, code: '' }, error.status);
     return reply({ error: 'Chưa xử lý được bài luyện. Hãy thử lại.' }, 503);
   }
 }
