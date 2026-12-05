@@ -632,6 +632,9 @@ async function openVocabularyReview({ deckId = null } = {}) {
   let refreshAfterClose = false;
   reviewDialog = showVocabularyReview({
     owner, initialDeckId: deckId,
+    checkAi: owner && online?.checkVocabularySentence
+      ? (input, signal) => online.checkVocabularySentence(input, { owner, signal })
+      : undefined,
     async readDecks() {
       ensureOwner();
       if (paged) return (await online.vocabularyLibrary.readContext()).decks;
@@ -692,6 +695,32 @@ async function openVocabularyReview({ deckId = null } = {}) {
       if (!reviewDialog?.open) refresh();
       else refreshAfterClose = true;
       return true;
+    },
+    async saveExample(sentence, card) {
+      ensureOwner();
+      const context = sentence.trim();
+      if (!context || [...context].length > 500) throw new Error('Ví dụ cần từ 1 đến 500 ký tự.');
+      let status = 'saved';
+      if (paged) {
+        const [receipt] = await online.commitVocabulary([{
+          id: crypto.randomUUID(), kind: 'content-patch', cardId: card.id, version: card.contentVersion,
+          value: { context },
+        }]);
+        if (receipt?.status === 'conflict') throw new Error('Thẻ đã đổi trên thiết bị khác. Hãy mở lại thẻ trước khi lưu ví dụ.');
+        if (!savedLibraryOperation(receipt)) throw new Error('Chưa lưu được ví dụ cho thẻ này.');
+        status = receipt.status;
+      } else {
+        const word = state.words.find(entry => entry.id === card.id && !entry.deletedAt);
+        if (!word || (word.context ?? '') !== (card.context ?? '')) {
+          throw new Error('Thẻ đã thay đổi. Hãy mở lại thẻ trước khi lưu ví dụ.');
+        }
+        if (!saveVocabularyWords(state.words.map(entry => entry === word ? { ...word, context } : entry))) {
+          throw new Error('Chưa lưu được ví dụ cho thẻ này.');
+        }
+      }
+      if (!reviewDialog?.open) refresh();
+      else refreshAfterClose = true;
+      return status;
     },
     onClose() {
       reviewDialog = undefined;

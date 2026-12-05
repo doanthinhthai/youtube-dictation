@@ -1,4 +1,8 @@
 import { handleLessons } from './lessons.mjs';
+import { handleSentenceCheck } from './sentence-check.mjs';
+import { hasSupabaseAuth } from './session.mjs';
+
+export { SentenceChecks } from './sentence-check.mjs';
 
 const usernamePattern = /^[a-z0-9_]{3,24}$/;
 const invalid = 'Tên đăng nhập hoặc mật khẩu chưa đúng.';
@@ -12,8 +16,7 @@ function json(body, status = 200) {
 }
 
 function settings(env) {
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.SUPABASE_URL ?? '') ||
-      !/^sb_publishable_[\w-]+$/.test(env.SUPABASE_PUBLISHABLE_KEY ?? '')) return null;
+  if (!hasSupabaseAuth(env)) return null;
   return {
     url: env.SUPABASE_URL,
     key: env.SUPABASE_PUBLISHABLE_KEY,
@@ -108,6 +111,7 @@ export default {
       return config ? json(config) : json({ error: 'Đăng nhập chưa được cấu hình.' }, 503);
     }
     if (url.pathname === '/api/auth/username-login') return usernameLogin(request, url, env, settings(env));
+    if (url.pathname === '/api/check-sentence') return handleSentenceCheck(request, env, url);
     if (url.pathname === '/api/lessons' || url.pathname.startsWith('/api/lessons/')) {
       return handleLessons(request, env, url);
     }

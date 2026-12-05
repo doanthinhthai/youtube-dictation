@@ -3,6 +3,7 @@ import { wordKey } from './vocabulary.js';
 
 export const reviewMethods = Object.freeze({
   level: 'Luyện theo level', flashcard: 'Lật thẻ', spelling: 'Gõ từ tiếng Anh', match: 'Ghép cặp',
+  letters: 'Sắp xếp chữ cái',
 });
 export const reviewPageSize = 50;
 
@@ -16,6 +17,7 @@ export function reviewOptions(input = {}) {
     limit,
     order: source.order === 'random' ? 'random' : 'due',
     direction: source.direction === 'vi-en' ? 'vi-en' : 'en-vi',
+    sentenceStep: source.sentenceStep !== false,
   };
 }
 
@@ -104,6 +106,7 @@ export function createReviewRun(settings, readPage, { time = Date.now, continuat
   let available = checkpoint?.available ?? continuation?.remaining ?? null;
   let done = checkpoint?.done ?? false, total = checkpoint?.total ?? (available === null ? null : Math.min(available, maximum));
   let skipped = checkpoint?.skipped ?? continuation?.skipped ?? 0, unmatched = checkpoint?.unmatched ?? 0;
+  let skippedWords = checkpoint?.skippedWords ?? continuation?.skippedWords ?? 0;
   let offline = checkpoint?.offline ?? false, removed = checkpoint?.removed ?? 0, conflicts = checkpoint?.conflicts ?? 0;
   let activeLane, activeCard, activeRound = [], undo;
 
@@ -121,6 +124,7 @@ export function createReviewRun(settings, readPage, { time = Date.now, continuat
         available = page.total ?? page.cards.length;
         total = Math.min(available, maximum);
         skipped = page.skipped ?? 0;
+        skippedWords = page.skippedWords ?? 0;
       }
       offline ||= Boolean(page.offline);
       for (const card of page.cards) {
@@ -134,11 +138,11 @@ export function createReviewRun(settings, readPage, { time = Date.now, continuat
     }
   }
 
-  function record(card, correct) {
+  function record(card, correct, letters) {
     const previous = records.get(card.id);
     const fallback = readPage.resolve ? { id: card.id, word: card.word, note: card.note } : card;
     records.set(card.id, { card: correct && !previous ? null : (previous?.card ?? fallback),
-      correct: previous?.correct !== false && correct });
+      correct: previous?.correct !== false && correct, ...(letters && { letters }) });
   }
 
   async function card() {
@@ -158,8 +162,8 @@ export function createReviewRun(settings, readPage, { time = Date.now, continuat
     }
   }
 
-  function rateCard(correct) {
-    if (activeLane?.shift() && activeCard) record(activeCard, correct);
+  function rateCard(correct, letters) {
+    if (activeLane?.shift() && activeCard) record(activeCard, correct, letters);
   }
 
   function rateFlashcard(correct) {
@@ -238,20 +242,28 @@ export function createReviewRun(settings, readPage, { time = Date.now, continuat
 
   function summary() {
     const missed = [];
-    for (const entry of records.values()) if (!entry.correct) missed.push(entry.card);
+    const letters = { errors: 0, hints: 0, revealed: 0 };
+    for (const entry of records.values()) {
+      if (!entry.correct) missed.push(entry.card);
+      if (entry.letters) {
+        letters.errors += entry.letters.errors;
+        letters.hints += Number(entry.letters.usedHint);
+        letters.revealed += Number(entry.letters.revealed);
+      }
+    }
     const answered = records.size, correct = answered - missed.length;
     return { answered, correct, missed, accuracy: answered ? Math.round(correct * 100 / answered) : 0,
       duration: (checkpoint?.duration ?? 0) + Math.max(0, Math.floor((time() - started) / 1000)),
-      total: total ?? 0, skipped, unmatched, removed, conflicts, offline };
+      total: total ?? 0, skipped, skippedWords, unmatched, removed, conflicts, offline, letters };
   }
 
   return {
     card, rateCard, rateFlashcard, undoFlashcard, canUndo: () => Boolean(undo), round, rateRound, summary,
     skipUnavailable() { if (activeLane?.shift()) unmatched++; },
     skipConflict() { if (activeLane?.shift()) conflicts++; },
-    checkpoint: () => ({ after, available, total, done, skipped, unmatched, removed, conflicts, offline,
+    checkpoint: () => ({ after, available, total, done, skipped, skippedWords, unmatched, removed, conflicts, offline,
       pending: [...pending], retries: [...retries], ids: [...ids], records: [...records], attempts: [...attempts],
       duration: summary().duration }),
-    continuation: () => after && available > ids.size ? { after, remaining: available - ids.size, skipped } : null,
+    continuation: () => after && available > ids.size ? { after, remaining: available - ids.size, skipped, skippedWords } : null,
   };
 }

@@ -6,7 +6,7 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 $container = 'dicta-vocab-test-' + [guid]::NewGuid().ToString('N')
 $repo = Split-Path -Parent $PSScriptRoot
 $password = [guid]::NewGuid().ToString('N')
-$sqlFiles = @(
+$schemaFiles = @(
     'tests/sql/local-bootstrap.sql',
     'supabase/vocab-rollout-preflight.sql',
     'supabase/online.sql',
@@ -19,15 +19,27 @@ $sqlFiles = @(
     'supabase/20261204_vocabulary_review.sql',
     'supabase/20261204_vocabulary_review_snapshot.sql',
     'supabase/20261204_vocabulary_content_patch.sql',
+    'supabase/20261204_vocabulary_letter_review.sql'
+)
+$testFiles = @(
     'tests/sql/progress.sql',
     'tests/sql/private-lessons.sql',
     'tests/sql/vocabulary.sql',
     'tests/sql/vocabulary-rollout.sql',
     'tests/sql/vocabulary-library.sql',
     'tests/sql/vocabulary-review.sql',
-    'tests/sql/vocabulary-content-patch.sql'
+    'tests/sql/vocabulary-content-patch.sql',
+    'tests/sql/vocabulary-letter-review.sql'
 )
-if ($Benchmark) { $sqlFiles += 'tests/sql/vocabulary-library-benchmark.sql' }
+
+function Invoke-TestSql([string]$Database, [string[]]$Files) {
+    foreach ($file in $Files) {
+        Write-Output $file
+        Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $repo $file) |
+            docker exec --interactive $container psql -X -q -v ON_ERROR_STOP=1 -U postgres -d $Database
+        if ($LASTEXITCODE -ne 0) { throw "SQL thất bại tại $file" }
+    }
+}
 
 docker run --pull=never --detach --rm --name $container --network none -e "POSTGRES_PASSWORD=$password" $Image | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Không mở được Docker hoặc image PostgreSQL chưa có sẵn.' }
@@ -38,11 +50,12 @@ try {
         Start-Sleep -Seconds 1
     }
     if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL thử nghiệm không khởi động.' }
-    foreach ($file in $sqlFiles) {
-        Write-Output $file
-        Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $repo $file) |
-            docker exec --interactive $container psql -X -q -v ON_ERROR_STOP=1 -U postgres
-        if ($LASTEXITCODE -ne 0) { throw "SQL thất bại tại $file" }
+    Invoke-TestSql -Database 'postgres' -Files ($schemaFiles + $testFiles)
+    if ($Benchmark) {
+        # Rolling back the suite leaves allocated relation pages. Measure a freshly initialized database.
+        docker exec $container createdb -U postgres dicta_benchmark
+        if ($LASTEXITCODE -ne 0) { throw 'Không tạo được database benchmark.' }
+        Invoke-TestSql -Database 'dicta_benchmark' -Files ($schemaFiles + 'tests/sql/vocabulary-library-benchmark.sql')
     }
 }
 finally {

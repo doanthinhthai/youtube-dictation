@@ -1,10 +1,12 @@
 import { reviewPageSize, selectReviewCards } from './vocabulary-review.js';
+import { canArrangeLetters } from './vocabulary-letters.js';
 
 export function localReviewSnapshot(words, settings) {
   const selected = selectReviewCards(words, { ...settings, limit: 'all' });
+  const playable = settings.method === 'letters' ? selected.cards.filter(card => canArrangeLetters(card.word)) : selected.cards;
   return {
-    entries: selected.cards.map(({ id, scheduleVersion }) => ({ id, scheduleVersion })),
-    total: selected.total, skipped: selected.skipped,
+    entries: playable.map(({ id, scheduleVersion }) => ({ id, scheduleVersion })),
+    total: playable.length, skipped: selected.skipped, skippedWords: selected.total - playable.length,
   };
 }
 
@@ -14,7 +16,7 @@ export function createSnapshotReviewSource(snapshot, readCards, { offline = fals
   const source = async ({ after, limit = reviewPageSize } = {}) => {
     const offset = after?.offset ?? 0;
     const end = offset + Math.min(reviewPageSize, limit);
-    return { cards: ordered.slice(offset, end), total: ordered.length, skipped: snapshot.skipped,
+    return { cards: ordered.slice(offset, end), total: ordered.length, skipped: snapshot.skipped, skippedWords: snapshot.skippedWords,
       next: end < ordered.length ? { offset: end } : null, offline };
   };
   source.snapshot = snapshot;

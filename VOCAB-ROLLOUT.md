@@ -29,6 +29,11 @@ Schema cần PostgreSQL từ 13 với UTF-8. NORMALIZE/NFKC và gen_random_uuid(
 | 4 | 20261125_private_lessons.sql |
 | 5 | 20261204_vocabulary.sql |
 | 6 | 20261204_vocabulary_rollout.sql |
+| 7 | 20261204_vocabulary_library.sql |
+| 8 | 20261204_vocabulary_review.sql |
+| 9 | 20261204_vocabulary_review_snapshot.sql |
+| 10 | 20261204_vocabulary_content_patch.sql |
+| 11 | 20261204_vocabulary_letter_review.sql |
 
 Chạy lại preflight. Cả vocabulary_compatible, vocabulary_schema_present và rollout_tools_present phải là true. tests/sql/local-bootstrap.sql chỉ dùng với Docker thử nghiệm vì Supabase đã cung cấp Auth, Storage và role thật.
 
@@ -82,11 +87,11 @@ Có thể thử A với kho cũ và B đã chuyển. Tài khoản B không có k
 
 ## Worker thử từ nhánh hiện tại
 
-Tại PowerShell trong thư mục repo, trên codex/vocab-library, tạo bản sao chạy thử trong TEMP và đổi cả URL ở frontend lẫn Worker. Trình duyệt chỉ chấp nhận cấu hình Worker khi hai URL khớp.
+Tại PowerShell trong thư mục repo, trên nhánh rollout đang cần kiểm tra, tạo bản sao chạy thử trong TEMP và đổi cả URL ở frontend lẫn Worker. Trình duyệt chỉ chấp nhận cấu hình Worker khi hai URL khớp.
 
 ~~~powershell
 $branch = git branch --show-current
-if ($branch -ne 'codex/vocab-library') { throw 'Mở nhánh codex/vocab-library trước' }
+if ($branch -notmatch '^codex/vocab-(library|phase[2-5])$') { throw 'Mở nhánh rollout cần kiểm tra trước' }
 $cfg = Get-Content -Raw wrangler.jsonc | ConvertFrom-Json -AsHashtable
 $testUrl = (Read-Host 'URL project Supabase staging').Trim()
 if ($testUrl -notmatch '^https://[a-z0-9-]+\.supabase\.co$' -or $testUrl -eq $cfg.vars.SUPABASE_URL) {
@@ -99,6 +104,7 @@ Copy-Item -LiteralPath @('dist','worker','wrangler.jsonc') -Destination $testFol
 Set-Location -LiteralPath $testFolder
 $cfg.name = "dicta-rollout-$stamp"
 $cfg.vars.SUPABASE_URL = $testUrl
+if ($cfg.vars.Contains('DICTA_SENTENCE_AI_PROVIDER')) { $cfg.vars.DICTA_SENTENCE_AI_PROVIDER = 'disabled' }
 $cfg | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8 wrangler.jsonc
 (Get-Content -Raw dist/config.js).Replace(
   (Select-String -Path dist/config.js -Pattern 'https://[a-z0-9-]+\.supabase\.co').Matches[0].Value,
@@ -120,6 +126,12 @@ npx --package wrangler@4.171.0 wrangler dev --local --ip 127.0.0.1 --port 8787
 ~~~
 
 Dùng hai hồ sơ trình duyệt độc lập để thử trên một máy. Lệnh `wrangler dev --local` chạy Worker trên máy bạn, không tải Worker lên Cloudflare.
+
+### Kiểm tra hạn mức chấm câu bằng AI
+
+1. Trong Cloudflare Dashboard, chọn đúng tài khoản rồi mở **Workers & Pages → Workers plans** để xem Workers Free hay Workers Paid. Đối chiếu ở **Billing → Subscriptions** nếu cần xác nhận gói trả phí. Với mục tiêu chi phí bằng 0, giữ Workers Free. Gói Paid có phí thuê bao và có thể tính thêm khi vượt phần miễn phí. [Gói Workers](https://developers.cloudflare.com/workers/platform/pricing/)
+2. Trong cùng tài khoản, mở **Workers AI** và xem mục **Usage / Analytics** của Workers AI. Kiểm tra số Neurons đã dùng trong ngày UTC trước và sau mỗi lượt. Worker staging và production có bộ đếm ứng dụng riêng. Cùng một tài khoản Cloudflare thì dùng chung 10.000 Neurons miễn phí mỗi ngày và cùng reset lúc 00:00 UTC, tức 07:00 giờ Việt Nam. [Trang Workers AI](https://dash.cloudflare.com/?to=/:account/ai) · [Hạn mức và giá](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+3. Bản sao staging tắt AI mặc định. Khi đã duyệt thử model thật, sửa `DICTA_SENTENCE_AI_PROVIDER` thành `workers-ai` trong `wrangler.jsonc` ở TEMP và chỉnh `DICTA_SENTENCE_GLOBAL_DAILY_LIMIT` cho staging, ví dụ 25 nếu dùng chung tài khoản. Chạy script đánh giá ở chế độ xem dự toán trước, dùng lô nhỏ nếu Neurons còn ít. `wrangler dev` mặc định có thể dùng AI từ xa, nên giữ AI tắt khi kiểm tra cục bộ. [Workers AI với Wrangler](https://developers.cloudflare.com/workers-ai/get-started/workers-wrangler/)
 
 ### Deploy thử qua HTTPS với quyền giới hạn ở Worker staging
 

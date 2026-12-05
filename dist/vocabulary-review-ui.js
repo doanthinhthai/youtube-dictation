@@ -3,6 +3,8 @@ import { gradeLevelReview, levelPrompts, spellingMatches, wordDetails, wordLevel
 import { createReviewRun, reviewMethods, reviewOptions, saveReviewGrade } from './vocabulary-review.js';
 import { createSnapshotReviewSource } from './vocabulary-review-source.js';
 import { flashcardWidget, matchWidget } from './vocabulary-review-interactions.js';
+import { canArrangeLetters, letterExercise } from './vocabulary-letters.js';
+import { sentenceExercise } from './vocabulary-sentence.js';
 
 const groupNames = { word: 'Từ chính', family: 'Họ từ', preposition: 'Giới từ' };
 
@@ -64,7 +66,7 @@ function reference(card) {
     card.context ? node('p', { lang: 'en' }, card.context) : null, items.length ? node('ul', {}, ...items) : null);
 }
 
-export function showVocabularyReview({ owner, initialDeckId, readDecks, createSource, saveSchedule, sessionStore, onClose }) {
+export function showVocabularyReview({ owner, initialDeckId, readDecks, createSource, saveSchedule, saveExample, checkAi, sessionStore, onClose }) {
   const originalFocus = document.activeElement;
   const titleId = 'dicta-review-heading';
   const heading = node('h2', { id: titleId, tabindex: -1 }, 'Ôn tập');
@@ -99,6 +101,7 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
 
   function exit() {
     if ((stage === 'review' || stage === 'loading') && !window.confirm('Thoát lượt ôn này? Các lần ôn đã lưu vẫn được giữ.')) return;
+    cancel.abort();
     modal.close();
   }
 
@@ -119,8 +122,11 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
     progress.max = Math.max(1, available);
     progress.value = available ? data.answered : 0;
     progressText.textContent = `${data.answered}/${available} thẻ đã ôn`;
-    skipText.hidden = !data.skipped || stage === 'summary';
-    skipText.textContent = data.skipped ? `Bỏ qua ${data.skipped} thẻ thiếu nghĩa.` : '';
+    skipText.hidden = (!data.skipped && !data.skippedWords) || stage === 'summary';
+    skipText.textContent = [
+      data.skipped ? `Bỏ qua ${data.skipped} thẻ thiếu nghĩa.` : '',
+      data.skippedWords ? `Bỏ qua ${data.skippedWords} thẻ có từ không dùng được để xếp chữ.` : '',
+    ].filter(Boolean).join(' ');
     return data;
   }
 
@@ -133,6 +139,9 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
     const method = select(Object.entries(reviewMethods), options.method);
     const direction = select([['en-vi','Anh → Việt'],['vi-en','Việt → Anh']], options.direction);
     const directionField = field('Chiều ôn', direction);
+    const sentenceStep = node('input', { type: 'checkbox' });
+    sentenceStep.checked = options.sentenceStep;
+    const sentenceField = node('label', { class: 'vlib-check vr-sentence-setting' }, sentenceStep, 'Viết câu sau khi xếp đúng');
     const start = node('button', { type: 'submit', class: 'vlib-button vlib-primary' }, 'Bắt đầu ôn');
     const hint = node('p', { class: 'vlib-status' });
     const choices = node('div', { class: 'vlib-actions' }, start);
@@ -140,10 +149,11 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
       void startSession(savedSession.settings, { resume: savedSession, remember: false });
     }));
     const form = node('form', { class: 'vr-settings' }, field('Phạm vi', deck), field('Thời điểm ôn', scope),
-      field('Số thẻ', limit), field('Thứ tự', order), field('Phương pháp', method), directionField, hint,
+      field('Số thẻ', limit), field('Thứ tự', order), field('Phương pháp', method), directionField, sentenceField, hint,
       choices);
     function explain() {
       directionField.hidden = !['flashcard','match'].includes(method.value);
+      sentenceField.hidden = method.value !== 'letters';
       hint.textContent = scope.value === 'due' && method.value === 'level'
         ? 'Lượt này cập nhật level và ngày ôn.' : 'Lượt này dùng để luyện tập. Level và ngày ôn giữ nguyên.';
     }
@@ -153,7 +163,7 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
     form.addEventListener('submit', event => {
       event.preventDefault();
       void startSession(reviewOptions({ deckId: deck.value, scope: scope.value, limit: limit.value, order: order.value,
-        method: method.value, direction: direction.value }));
+        method: method.value, direction: direction.value, sentenceStep: sentenceStep.checked }));
     });
     setView('setup', 'Ôn tập', form, deck);
   }
@@ -210,7 +220,8 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
         return;
       }
       let card = await current.card();
-      while (card && ['level','spelling'].includes(options.method) && !tokens(card.word).length) {
+      while (card && ((['level','spelling'].includes(options.method) && !tokens(card.word).length) ||
+        (options.method === 'letters' && !canArrangeLetters(card.word)))) {
         current.skipUnavailable();
         card = await current.card();
       }
@@ -225,6 +236,7 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
         });
         setView('review', reviewMethods.flashcard, widget, widget);
       } else if (options.method === 'spelling') showSpelling(card);
+      else if (options.method === 'letters') showLetters(card);
       else showLevel(card);
       announcement.textContent = `Thẻ tiếp theo. Đã ôn ${data.answered} thẻ.`;
     } catch (error) {
@@ -233,6 +245,31 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
       setView('review', reviewMethods[options.method], retry, retry);
       issue.textContent = error.message;
     }
+  }
+
+  function showLetters(card) {
+    const current = run;
+    const widget = letterExercise(card, { onFinish({ correct, matched, errors, usedHint, revealed }) {
+      if (!modal.open || current !== run) return;
+      run.rateCard(correct, { errors, usedHint, revealed });
+      persistPosition();
+      progressUpdate();
+      if (!matched || !options.sentenceStep) {
+        void next();
+        return;
+      }
+      const practice = sentenceExercise(card, {
+        checkAi, signal: cancel.signal,
+        onContinue: () => void next(),
+        onSave: saveExample && (async sentence => {
+          const saved = await saveExample(sentence, card);
+          if (saved) changed = true;
+          return saved;
+        }),
+      });
+      setView('review', 'Viết câu ví dụ', practice, 'textarea');
+    } });
+    setView('review', reviewMethods.letters, widget, widget);
   }
 
   function showSpelling(card) {
@@ -321,6 +358,7 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
     const data = progressUpdate();
     skipText.hidden = true;
     const warnings = [data.skipped ? `Bỏ qua ${data.skipped} thẻ thiếu nghĩa.` : '',
+      data.skippedWords ? `Bỏ qua ${data.skippedWords} thẻ có từ không dùng được để xếp chữ.` : '',
       data.unmatched ? `Có ${data.unmatched} thẻ chưa thể ôn bằng phương pháp này.` : '',
       data.removed ? `Bỏ qua ${data.removed} thẻ đã xóa hoặc không còn truy cập được.` : '',
       data.conflicts ? `Bỏ qua ${data.conflicts} thẻ đã được ôn trên thiết bị khác.` : '',
@@ -338,6 +376,10 @@ export function showVocabularyReview({ owner, initialDeckId, readDecks, createSo
     }
     summary.append(node('p', { role: 'status' },
       `${data.answered} thẻ · ${data.accuracy}% đúng · ${durationText(data.duration)}`), ...warnings);
+    if (options.method === 'letters' && (data.letters.errors || data.letters.hints || data.letters.revealed)) {
+      summary.append(node('p', { class: 'vlib-status' },
+        `${data.letters.errors} lần xếp sai · ${data.letters.hints} thẻ dùng gợi ý · ${data.letters.revealed} thẻ xem đáp án`));
+    }
     if (data.missed.length) {
       const list = node('ul', { class: 'vr-missed' });
       let offset = 0;

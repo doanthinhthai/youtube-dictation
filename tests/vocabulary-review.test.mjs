@@ -73,7 +73,7 @@ test('only level plus due writes a schedule to the real operation queue', async 
   const queue = createVocabularyQueue(storage, 'review');
   const now = new Date(2026, 11, 4, 12);
   const grade = gradeLevelReview(cards[0], ['consolidate'], now, { partial: true });
-  for (const method of ['level','flashcard','spelling','match']) {
+  for (const method of ['level','flashcard','spelling','match','letters']) {
     for (const scope of ['due','now']) {
       const owner = `${method}-${scope}`;
       await saveReviewGrade({ method, scope }, cards[0], grade, async op => queue.record(owner, [op]));

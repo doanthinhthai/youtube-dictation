@@ -257,7 +257,8 @@ async function exportVocabulary() {
 }
 
 function openLibraryReviewSnapshot(settings, { seed, today, signal }) {
-  return vocabularyRpc('dicta_vocab_review_snapshot', {
+  const rpc = settings.method === 'letters' ? 'dicta_vocab_letter_review_snapshot' : 'dicta_vocab_review_snapshot';
+  return vocabularyRpc(rpc, {
     p_deck: settings.deckId, p_scope: settings.scope, p_order: settings.order, p_seed: seed, p_today: today,
   }, { timeout: 20000, signal });
 }
@@ -266,12 +267,25 @@ async function privateRequest(route, method, body, mime = 'application/json', si
   if (!session) throw new Error('Hãy đăng nhập để thêm hoặc quản lý bài riêng.');
   const owner = session.user.id;
   const result = await fetch(route, {
-    method, body, signal, headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': mime },
+    method, body, signal, mode: 'same-origin', redirect: 'error',
+    headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': mime },
   });
   const data = await result.json().catch(() => ({}));
-  if (!result.ok) throw new Error(data.error || 'Chưa xử lý được bài luyện.');
   if (session?.user.id !== owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
+  if (!result.ok) {
+    const error = new Error(data?.error || 'Chưa xử lý được bài luyện.');
+    error.status = result.status;
+    error.code = data?.code;
+    throw error;
+  }
   return data;
+}
+
+function checkVocabularySentence({ word, meaningVi, sentence }, { owner, signal }) {
+  if (!owner || session?.user.id !== owner) throw new Error('Phiên đăng nhập vừa thay đổi.');
+  const deadline = AbortSignal.timeout(20000);
+  return privateRequest('/api/check-sentence', 'POST', JSON.stringify({ word, meaningVi, sentence }),
+    'application/json', AbortSignal.any([signal, deadline]));
 }
 
 async function createPrivateLesson(draft, file) {
@@ -345,6 +359,7 @@ globalThis.dictaOnline = {
   vocabularyLibrary,
   commitVocabulary,
   openLibraryReviewSnapshot,
+  checkVocabularySentence,
   readReviewCards: (ids, signal) => vocabularyRpc('dicta_vocab_review_cards', { p_ids: ids }, { signal }),
   reviewStore,
   canExportVocabulary: () => Boolean(session),
