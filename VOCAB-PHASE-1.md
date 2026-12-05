@@ -45,7 +45,7 @@ Bộ SQL dùng Docker với image postgres:18.6 đã có sẵn. Container vô hi
 
 ## Sao lưu và chuyển đổi production sau khi được duyệt
 
-1. Dùng Supabase CLI đã liên kết đúng project. Kiểm tra project ref rồi sao lưu schema và dữ liệu vào một thư mục riêng ngoài Git. File public có tiến độ người học. Nếu cần khôi phục toàn bộ dự án, sao lưu Auth và file Storage theo quy trình riêng của Supabase.
+1. Làm theo [quy trình sao lưu và diễn tập khôi phục](VOCAB-ROLLOUT.md#sao-lưu-database-auth-và-audio). Hai lệnh dưới là cú pháp `--linked` của phiên bản CLI trước. Kiểm tra project ref rồi lưu schema và dữ liệu vào một thư mục riêng ngoài Git. Dùng thêm bản Auth và audio nếu cần khôi phục toàn dự án.
 
 ~~~powershell
 supabase db dump --linked --schema public --file "C:\path\to\private-backup\dicta-schema.sql"

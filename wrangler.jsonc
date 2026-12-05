@@ -16,7 +16,7 @@
   "vars": {
     "SUPABASE_URL": "https://fejklynoerubxjohijyy.supabase.co",
     "DICTA_ACCOUNT_AUDIO_LIMIT_BYTES": "30000000",
-    "DICTA_SENTENCE_AI_PROVIDER": "workers-ai",
+    "DICTA_SENTENCE_AI_PROVIDER": "disabled",
     "DICTA_SENTENCE_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "DICTA_SENTENCE_USER_DAILY_LIMIT": "30",
     "DICTA_SENTENCE_USER_MINUTE_LIMIT": "5",

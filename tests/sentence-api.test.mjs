@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
@@ -97,6 +98,28 @@ test('route rejects guest, expired session, unexpected method/origin and unsafe 
   assert.equal((await app.call(input, { contentType: 'text/plain' })).status, 400);
   assert.equal(app.gateCalls, 0);
   assert.equal(app.aiCalls, 0);
+});
+
+test('production defaults to disabled and returns local fallback without touching AI or budget', async t => {
+  const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+  assert.equal(config.vars.DICTA_SENTENCE_AI_PROVIDER, 'disabled');
+  assert.deepEqual(config.ai, { binding: 'AI' });
+  assert.ok(config.durable_objects.bindings.some(binding =>
+    binding.name === 'SENTENCE_GATE' && binding.class_name === 'SentenceChecks'));
+  assert.ok(config.migrations.some(migration =>
+    migration.tag === 'v1-sentence-check' && migration.new_sqlite_classes.includes('SentenceChecks')));
+
+  const app = fixture(t, { envSettings: { DICTA_SENTENCE_AI_PROVIDER: config.vars.DICTA_SENTENCE_AI_PROVIDER } });
+  const before = app.entries();
+  const responses = await Promise.all([app.call(), app.call(input, { auth: 'Bearer bob' })]);
+  for (const response of responses) {
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { code: 'unavailable', error: 'Chưa kiểm tra được bằng AI' });
+    assert.equal(response.headers.get('X-Dicta-Sentence-Usage'), null);
+  }
+  assert.equal(app.gateCalls, 0);
+  assert.equal(app.aiCalls, 0);
+  assert.deepEqual(app.entries(), before);
 });
 
 test('route sends injection-looking text as delimited model data and validates strict output', async t => {
