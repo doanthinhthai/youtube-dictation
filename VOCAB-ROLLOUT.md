@@ -1,10 +1,28 @@
 # Chuẩn bị rollout từ vựng
 
+## Đường ngắn tối thiểu trước khi lên production
+
+1. **BẮT BUỘC — Chuẩn bị staging riêng.** Áp dụng đủ 11 file SQL, xác nhận preflight `11/11` và tạo hai tài khoản email thử. Giữ một tài khoản ở kho cũ, dùng tài khoản còn lại để thử chuyển kho. [Supabase thử nghiệm](#supabase-thử-nghiệm)
+2. **BẮT BUỘC — Chạy code đang phục vụ production trên schema mới.** Đối chiếu SHA đang deploy, tạo bản TEMP từ `main`, chạy với Supabase staging và thử cả hai trạng thái tài khoản. [Kiểm tra main với schema mới](#kiểm-tra-main-với-schema-mới)
+3. **BẮT BUỘC — Thử bản phát hành và bản sao lưu.** Dùng bản rollout với AI tắt để kiểm tra nghe, đồng bộ và ôn từ vựng. Nhập JSON vào tài khoản staging trống, rồi mở và đối chiếu hai file dump staging. [Checklist app](#checklist-supabase-thật) · [Diễn tập khôi phục trên staging](#diễn-tập-khôi-phục-trên-staging)
+4. **BẮT BUỘC — Deploy một lần qua HTTPS trên Workers Free.** Dùng **bản rollout**, `DICTA_SENTENCE_AI_PROVIDER=disabled` và Worker thử riêng. Xác nhận Cloudflare chấp nhận Durable Object SQLite `SentenceChecks`, binding `SENTENCE_GATE`, `AI` và cả hai binding rate limit. Kiểm tra URL HTTPS và đăng nhập staging, ghi Deployment ID rồi xóa Worker thử. Một lần dry-run hoặc chạy local chỉ kiểm tra được phần cục bộ. [Deploy thử qua HTTPS và dọn Worker](#deploy-thử-qua-https-với-quyền-giới-hạn-ở-worker-staging)
+5. **BẮT BUỘC — Sao lưu, chạy SQL rồi deploy production.** Kiểm tra Branch control trước khi push, xác minh lệnh deploy hiện có, giữ AI tắt. Kiểm tra bản sao lưu production trước khi chạy SQL. Chỉ gộp sau khi preflight đạt, rồi kiểm tra lại tài khoản kho cũ và chuyển tài khoản chủ dự án theo từng đợt. [Sao lưu production](#sao-lưu-database-auth-và-audio) · [Thứ tự chuyển production](#thứ-tự-chuyển-production-sau-khi-duyệt)
+
+**Có thể làm sau khi phát hành với AI tắt**
+
+- Chạy bộ đánh giá AI trên staging sau khi được duyệt. Tạo lại Worker thử riêng nếu đã dọn. Chỉ cân nhắc bật AI trên production sau khi kết quả đạt. [Đánh giá AI](#bật-ai-riêng-cho-lượt-đánh-giá-staging)
+- Thử hoặc cấu hình đăng nhập Google trên staging. Dùng tài khoản email cho đường ngắn. [Google OAuth trên staging](#google-oauth-trên-staging)
+- Diễn tập khôi phục toàn project, gồm Auth và phát thử audio. [Khôi phục toàn project](#khôi-phục-toàn-project-trên-supabase-sạch-tùy-chọn)
+
 ## Thứ tự chuyển production sau khi duyệt
 
 1. Hoàn tất checklist, [thử nhập JSON và kiểm tra dump staging](#diễn-tập-khôi-phục-trên-staging). Trong production, chờ các thiết bị đồng bộ dữ liệu offline. Tạo và kiểm tra bản sao lưu chính thức trước khi chạy migration hoặc deploy. Ghi ID bản Worker đang phục vụ và commit Git tương ứng. [Quy trình sao lưu production](#sao-lưu-database-auth-và-audio)
 2. Mở **SQL Editor production** và chạy `supabase/vocab-rollout-preflight.sql` ở chế độ chỉ đọc. Đối chiếu `migration_checks` với bảng thứ tự bên dưới. Bỏ qua mọi file đã báo `true`. Mỗi lượt chỉ chạy **một file** đang báo `false`, theo thứ tự và sau khi xác nhận file chưa từng áp dụng dở. Chạy lại preflight ngay sau file đó. Mốc vừa chạy phải chuyển sang `true` trước khi sang file tiếp theo. Khi đủ cả 11 mốc, `vocabulary_compatible` và `all_migrations_present` phải cùng là `true`. Thử tài khoản kho cũ trước khi gọi `dicta_vocab_migrate`.
-3. Trước bất kỳ lần push nhánh `codex/vocab-*` nào, vào **Workers & Pages → youtube-dictation → Settings → Builds → Branch control** (tài liệu ghi **Build**), kiểm tra đúng repo và **Production branch** là `main`. Bỏ chọn **Enable Preview Builds**, lưu rồi mở lại để kiểm tra. Nếu push rồi, kiểm tra lịch sử build và hủy các build nhánh phụ còn chạy. Thiết lập này vẫn để `main` tự deploy. Kiểm tra **Deploy command** là `npx --package wrangler@4.171.0 wrangler deploy` và để trống **Build command** vì `dist/` đã có sẵn. [Điều khiển nhánh Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/) · [Cấu hình Build](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+3. Trước bất kỳ lần push nhánh `codex/vocab-*` nào, vào **Workers & Pages → youtube-dictation → Settings → Builds → Branch control** (tài liệu ghi **Build**), kiểm tra đúng repo và **Production branch** là `main`. Bỏ chọn **Enable Preview Builds**, lưu rồi mở lại để kiểm tra. Nếu push rồi, kiểm tra lịch sử build và hủy các build nhánh phụ còn chạy. Thiết lập này vẫn để `main` tự deploy. [Điều khiển nhánh Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)
+
+   **Có thể giữ Deploy command đang dùng** nếu lệnh thực sự chạy `wrangler deploy` với cấu hình của nhánh, đúng Worker và đã kiểm tra bản Wrangler tương thích. Xem **Deployments → View build history → build gần nhất**, mở log tìm dòng `wrangler x.y.z` và lệnh đã chạy. Nếu log không in phiên bản hoặc dùng `npx wrangler` không ghim, chạy lệnh kiểm tra `npx wrangler --version` với cùng cách gọi, thư mục gốc và dependency trong môi trường build tương đương. Có thể in phiên bản trong **Build command** của Worker thử độc lập rồi bỏ dòng kiểm tra. Lịch sử build chỉ cho biết phiên bản của lần đã chạy. Với lệnh không ghim, CI có thể dùng phiên bản khác ở lần sau. [Cấu hình Build](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+
+   Lệnh khuyến nghị `npx --package wrangler@4.171.0 wrangler deploy` ghim đúng bản đã kiểm tra và đọc `wrangler.jsonc` ở thư mục repo. `dist/` đã có sẵn nên **Build command** có thể để trống. Nếu giữ lệnh cũ, thử cùng phiên bản và tùy chọn trên Worker HTTPS staging (đổi tên đích sang staging) rồi xác nhận log và binding thực tế. Phiên bản phải hiểu `migrations[].new_sqlite_classes`, `ai` và `ratelimits`. Wrangler quá cũ có thể báo lỗi hoặc bỏ qua cấu hình cần thiết. Nếu lệnh chỉ upload version, dùng sai file cấu hình hoặc làm thiếu binding, xử lý trước khi gộp. [Cấu hình Wrangler](https://developers.cloudflare.com/workers/wrangler/configuration/) · [Migration Durable Object](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/)
 
    Khi **Enable Preview Builds** bật, mỗi push nhánh phụ chạy **Build command** nếu có, rồi chạy **Preview command** đang lưu trong Dashboard. Kiểm tra lệnh thực tế và mục **Set up Worker Previews** để biết Worker dùng chế độ nào. [Build branches](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)
 
@@ -118,19 +136,34 @@ Có thể thử A với kho cũ và B đã chuyển. Tài khoản B không có k
 
 ## Worker thử từ nhánh hiện tại
 
-Tại PowerShell 7 trong thư mục repo, trên nhánh rollout đang cần kiểm tra, tạo bản sao trong TEMP. Script đổi URL ở frontend lẫn Worker, cấp hai `namespace_id` riêng cho staging và lưu thông tin đối chiếu trong `staging-target.json`. Trình duyệt chỉ chấp nhận cấu hình Worker khi hai URL khớp. Giữ nguyên file đối chiếu và `Test-StagingTarget.ps1` để các lệnh HTTPS dùng lại. Khi đổi project thử hoặc production thay đổi cấu hình đích, tạo bản TEMP mới từ repo đã cập nhật.
+Tại PowerShell 7 trong thư mục gốc repo, chọn `rollout` để lấy commit hiện tại của nhánh rollout, hoặc `main` để lấy commit từ nhánh `main` cục bộ mà không đổi nhánh đang mở. Cả hai lựa chọn lấy các file đã commit, ghi SHA dùng thử, đổi URL ở frontend lẫn Worker, và cấp hai `namespace_id` riêng cho staging. Trình duyệt chỉ chấp nhận cấu hình Worker khi hai URL khớp. Giữ nguyên `staging-target.json` và `Test-StagingTarget.ps1` để các lệnh HTTPS dùng lại. Khi cần kiểm tra commit hoặc project khác, tạo bản TEMP mới.
 
 ~~~powershell
-$branch = git branch --show-current
-if ($branch -notmatch '^codex/vocab-(library|phase[2-5])$') { throw 'Mở nhánh rollout cần kiểm tra trước' }
-$cfg = Get-Content -Raw wrangler.jsonc | ConvertFrom-Json -AsHashtable
+$source = (Read-Host 'Nguồn code: rollout hoặc main [mặc định rollout]').Trim().ToLowerInvariant()
+if ($source -eq '') { $source = 'rollout' }
+if ($source -notin @('rollout', 'main')) { throw 'Chọn rollout hoặc main' }
+$ref = 'refs/heads/main'
+if ($source -eq 'rollout') {
+  $branch = git branch --show-current
+  if ($branch -notmatch '^codex/vocab-(library|phase[2-5])$') { throw 'Mở nhánh rollout cần kiểm tra trước' }
+  $ref = 'HEAD'
+}
+$revision = git rev-parse --verify "$ref^{commit}"
+if ($LASTEXITCODE -ne 0) { throw "Không tìm thấy commit của $ref" }
+$cfgText = git show "${revision}:wrangler.jsonc"
+if ($LASTEXITCODE -ne 0) { throw 'Commit nguồn thiếu wrangler.jsonc' }
+$cfg = ($cfgText -join "`n") | ConvertFrom-Json -AsHashtable
+$currentCfg = Get-Content -Raw -LiteralPath wrangler.jsonc | ConvertFrom-Json -AsHashtable
 $productionUrl = $cfg.vars.SUPABASE_URL
+$productionUrls = @($productionUrl, $currentCfg.vars.SUPABASE_URL)
 $testUrl = (Read-Host 'URL project Supabase staging').Trim()
 $supabasePattern = '^https://[a-z0-9-]+\.supabase\.co$'
-if ($productionUrl -cnotmatch $supabasePattern -or $testUrl -cnotmatch $supabasePattern -or $testUrl -eq $productionUrl) {
+if ($productionUrl -cnotmatch $supabasePattern -or $testUrl -cnotmatch $supabasePattern -or $testUrl -in $productionUrls) {
   throw 'Cần một project staging khác production'
 }
-$reservedIds = @(($cfg.ratelimits + $cfg.previews.ratelimits) | ForEach-Object { [long]$_.namespace_id })
+$reservedIds = @(foreach ($settings in @($cfg, $currentCfg)) {
+  ($settings.ratelimits + $settings.previews.ratelimits) | ForEach-Object { [long]$_.namespace_id }
+})
 $stagingIds = @{}
 foreach ($name in @('USERNAME_IP_LIMIT', 'USERNAME_RATE_LIMIT')) {
   $binding = @($cfg.ratelimits | Where-Object name -CEQ $name)
@@ -142,7 +175,11 @@ foreach ($name in @('USERNAME_IP_LIMIT', 'USERNAME_RATE_LIMIT')) {
 $stamp = [guid]::NewGuid().ToString('N').Substring(0,8)
 $testFolder = Join-Path ([IO.Path]::GetTempPath()) "dicta-rollout-$stamp"
 New-Item -ItemType Directory -Path $testFolder | Out-Null
-Copy-Item -LiteralPath @('dist','worker','wrangler.jsonc') -Destination $testFolder -Recurse
+$archive = Join-Path $testFolder 'source.zip'
+git archive --format=zip "--output=$archive" $revision -- dist worker wrangler.jsonc
+if ($LASTEXITCODE -ne 0) { throw 'Không tạo được bản sao của commit nguồn' }
+Expand-Archive -LiteralPath $archive -DestinationPath $testFolder -ErrorAction Stop
+Remove-Item -LiteralPath $archive -ErrorAction Stop
 Set-Location -LiteralPath $testFolder
 $cfg.name = "dicta-rollout-$stamp"
 $cfg.vars.SUPABASE_URL = $testUrl
@@ -155,9 +192,11 @@ $cfg | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8 wrangler.jsonc
 @{
   worker = $cfg.name
   url = $testUrl
-  productionUrl = $productionUrl
+  productionUrls = $productionUrls
   reservedIds = $reservedIds
   stagingIds = $stagingIds
+  source = $source
+  revision = $revision
 } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 staging-target.json
 
 @'
@@ -175,7 +214,7 @@ $url = $cfg.vars.SUPABASE_URL
 $frontend = Get-Content -Raw -LiteralPath (Join-Path $folder 'dist/config.js')
 $frontendUrls = @([regex]::Matches($frontend, 'https://[a-z0-9-]+\.supabase\.co') | ForEach-Object Value | Sort-Object -Unique)
 if ($cfg.name -cne $worker -or $worker -cne $expected.worker -or $cfg.route -or $cfg.routes -or
-    $url -cnotmatch '^https://[a-z0-9-]+\.supabase\.co$' -or $url -cne $expected.url -or $url -eq $expected.productionUrl -or
+    $url -cnotmatch '^https://[a-z0-9-]+\.supabase\.co$' -or $url -cne $expected.url -or $url -in $expected.productionUrls -or
     $frontendUrls.Count -ne 1 -or $frontendUrls[0] -cne $url) {
   throw 'Sai tên Worker, có route tùy chỉnh hoặc URL Supabase không khớp staging'
 }
@@ -193,6 +232,7 @@ foreach ($name in @('USERNAME_IP_LIMIT', 'USERNAME_RATE_LIMIT')) {
 @{ configPath = $configPath; config = $cfg }
 '@ | Set-Content -Encoding utf8 Test-StagingTarget.ps1
 $null = & ./Test-StagingTarget.ps1
+"Đã tạo bản staging từ $source $revision tại $testFolder"
 ~~~
 
 Tạo .dev.vars **trong thư mục TEMP vừa tạo** bằng trình soạn thảo. Dùng API Keys từ project staging và nhập giá trị thật vào file cục bộ.
@@ -210,6 +250,20 @@ npx --package wrangler@4.171.0 wrangler dev --local --ip 127.0.0.1 --port 8787
 
 Dùng hai hồ sơ trình duyệt độc lập để thử trên một máy. Lệnh `wrangler dev --local` chạy Worker trên máy bạn, không tải Worker lên Cloudflare.
 
+### Kiểm tra main với schema mới
+
+1. Trong **Cloudflare → youtube-dictation → Deployments**, đối chiếu SHA Git của deployment đang phục vụ với `git rev-parse main`. Nếu khác, xác định commit production và cập nhật bản `main` cục bộ dùng để kiểm tra trước khi tiếp tục. Kịch bản này cần đúng code đang phục vụ. Trong **SQL Editor staging**, chạy `supabase/vocab-rollout-preflight.sql` để xác nhận đủ `11/11`, rồi chuẩn bị hai tài khoản giả có ít nhất một từ trong `value.words`. Giữ **A chưa migrate** (chưa có dòng trong `dicta_vocab_migrations`). Với **B**, dùng UUID staging của B khi gọi `dicta_vocab_migrate` theo hướng dẫn. Ghi lại `value.words` của hai tài khoản và thẻ, bộ, lịch ôn của B để so sánh. [Nạp kho cũ cho tài khoản A](#nạp-kho-cũ-cho-tài-khoản-a) · [Chuyển tài khoản thử](#báo-cáo-xem-trước-và-xác-nhận-gộp)
+2. Tạo bản TEMP chọn **`main`** và nhập key staging vào `.dev.vars`. Chạy `wrangler dev --local` như trên. Dùng hồ sơ trình duyệt sạch cho từng tài khoản và kiểm tra lần lượt theo bảng. Thử nghe **trước** khi sửa sổ tay. Với B, dùng hai phiên trình duyệt sạch riêng cho ca lưu và ca xóa để mỗi ca có request riêng. Bản `main` lưu hàng đợi ở trình duyệt và tự thử lại khi bị từ chối.
+
+| Thao tác trên bản `main` | A — Chưa migrate | B — Đã migrate |
+| --- | --- | --- |
+| Đăng nhập email và tạo một bài nghe riêng bằng audio mẫu ngắn kèm transcript | Đăng nhập được. Bài xuất hiện và phát được sau tải lại. | Cùng kết quả. B chỉ thấy bài của B. |
+| Làm một câu, chuyển vị trí rồi mở lại bài từ hồ sơ sạch sau khi đồng bộ | Câu trả lời và vị trí được lưu vào `value.progress`. | Cùng kết quả khi batch chỉ chứa tiến độ. `value.words`, thẻ, bộ và lịch ôn của B giữ nguyên. |
+| **Sổ tay của tôi** → thêm một từ thử, đợi đồng bộ rồi xác minh trên hồ sơ sạch. Sau đó xóa từ thử. Với B, thử lưu từ mới và thử xóa một từ có trong bản kho cũ ở hai phiên sạch. | Sau lưu, từ mới có trong `value.words`. Sau xóa, từ biến mất khỏi `value.words`. Các từ khác và tiến độ nghe đã lưu giữ nguyên. | Giao diện có thể hiện thay đổi tạm. RPC `dicta_online_apply_progress` trả `DICTA_RELOAD_VOCABULARY` (`55000`). Bản `main` hiện **Đồng bộ đang gián đoạn. Tiến độ mới được giữ trên thiết bị.** `value.words`, thẻ, bộ và lịch ôn trên server giữ nguyên. Nếu gửi sửa từ và tiến độ trong cùng batch bị từ chối, tiến độ trong batch đó cũng chưa lưu. |
+| **Cài đặt → Xuất tiến độ JSON** từ hồ sơ sạch | Tải được `dicta-progress-*.json`. Kiểm tra `state.progress` có tiến độ vừa lưu và `state.words` phản ánh sổ tay đã đồng bộ. | Tải được cùng định dạng và có tiến độ đã đồng bộ. `state.words` phản ánh bản kho cũ bị đóng băng. File xuất lấy trạng thái trên trình duyệt, nên tab có chỉnh sửa đang chờ có thể xuất cả dữ liệu tạm. |
+
+Nếu A không lưu được từ hoặc một trong hai tài khoản không đăng nhập, tạo bài hay đồng bộ được tiến độ riêng, dừng trước bước áp dụng SQL production. Lỗi từ vựng của B là kết quả bảo vệ bản sao cũ. Giữ tài khoản production ở kho cũ cho đến khi code mới đã deploy và kiểm tra xong.
+
 ### Kiểm tra hạn mức chấm câu bằng AI
 
 1. Trong Cloudflare Dashboard, chọn đúng tài khoản rồi mở **Workers & Pages → Workers plans** để xem Workers Free hay Workers Paid. Đối chiếu ở **Billing → Subscriptions** nếu cần xác nhận gói trả phí. Với mục tiêu chi phí bằng 0, giữ Workers Free. Gói Paid có phí thuê bao và có thể tính thêm khi vượt phần miễn phí. [Gói Workers](https://developers.cloudflare.com/workers/platform/pricing/)
@@ -219,12 +273,16 @@ Dùng hai hồ sơ trình duyệt độc lập để thử trên một máy. L�
 
 ### Deploy thử qua HTTPS với quyền giới hạn ở Worker staging
 
+Để chốt bước bắt buộc trước rollout, chọn **`rollout`** khi tạo bản TEMP và kiểm tra **Workers & Pages → Workers plans** là **Free**. Giữ `DICTA_SENTENCE_AI_PROVIDER=disabled`. Bản `main` phục vụ kịch bản tương thích SQL cục bộ và không có các binding AI mới. [Workers plans](https://developers.cloudflare.com/workers/platform/pricing/)
+
 1. Cloudflare hỗ trợ **API token giới hạn theo từng Worker đã tồn tại**. Trong Dashboard, dùng quyền **Workers Admin** cấp sản phẩm để tạo Worker mẫu đúng tên đã sinh trong TEMP, dạng `dicta-rollout-xxxxxxxx`. Sau đó vào **Account API tokens**, gán **Editor** chỉ trên Worker đó để deploy và quản lý secret. Quyền cũ **Workers Scripts Edit** áp dụng cho mọi Worker trong tài khoản. Trên tài khoản hiện có cả staging lẫn production, token cấp tài khoản có thể sửa hoặc triển khai nhầm production. Nếu giao diện chỉ cho chọn phạm vi toàn tài khoản, dùng `wrangler dev --local` cho các lượt thử. Chỉ dùng HTTPS từ máy khi có token giới hạn đích hoặc tài khoản Cloudflare riêng dành cho staging. [Workers roles, scopes và quyền cho Wrangler](https://developers.cloudflare.com/workers/authorization/workers/)
-2. Chạy đoạn dưới tại TEMP. Script dừng trước khi lưu secret hoặc deploy nếu tên Worker, URL Supabase ở hai file hoặc một trong hai ID rate limit sai. Các kiểm tra này bổ trợ cho phạm vi token. Nhập hai key lấy từ **Supabase staging** khi `secret put` yêu cầu.
+2. Chạy đoạn dưới tại TEMP của bản rollout. Script dừng trước khi lưu secret hoặc deploy nếu tên Worker, URL Supabase ở hai file hoặc một trong hai ID rate limit sai, hay AI đang bật. Các kiểm tra này bổ trợ cho phạm vi token. Nhập hai key lấy từ **Supabase staging** khi `secret put` yêu cầu.
 
 ~~~powershell
 $stage = & ./Test-StagingTarget.ps1
-if (!$stage) { throw 'Chưa xác minh được đích staging' }
+if (!$stage -or $stage.config.vars.DICTA_SENTENCE_AI_PROVIDER -cne 'disabled') {
+  throw 'Cần bản TEMP rollout đã xác minh và AI ở chế độ disabled'
+}
 $configPath = $stage.configPath
 $workerName = $stage.config.name
 $env:CLOUDFLARE_ACCOUNT_ID = (Read-Host 'Cloudflare account ID chứa Worker staging').Trim()
@@ -238,13 +296,18 @@ try {
   npx --package wrangler@4.171.0 wrangler secret put SUPABASE_SECRET_KEY --config $configPath --name $workerName
   if ($LASTEXITCODE -ne 0) { throw 'Chưa lưu được secret key staging' }
   $stage = & ./Test-StagingTarget.ps1
-  if (!$stage -or $stage.config.name -cne $workerName) { throw 'Đích staging thay đổi trước deploy' }
+  if (!$stage -or $stage.config.name -cne $workerName -or $stage.config.vars.DICTA_SENTENCE_AI_PROVIDER -cne 'disabled') {
+    throw 'Đích staging hoặc chế độ AI thay đổi trước deploy'
+  }
   npx --package wrangler@4.171.0 wrangler deploy --config $configPath --name $workerName
   if ($LASTEXITCODE -ne 0) { throw 'Chưa deploy được Worker staging' }
 } finally {
   Remove-Item Env:CLOUDFLARE_API_TOKEN, Env:CLOUDFLARE_ACCOUNT_ID -ErrorAction SilentlyContinue
 }
 ~~~
+
+3. Trong **Workers & Pages → Worker thử → Deployments** xác nhận deployment thành công, ghi ID và phiên bản Wrangler. Đối chiếu cấu hình hoặc log deploy có `SENTENCE_GATE (SentenceChecks)`, `AI`, `USERNAME_IP_LIMIT`, `USERNAME_RATE_LIMIT` và provider `disabled`. Mở **Visit** qua HTTPS, tải thử trang, kiểm tra `/api/auth/config` trả cấu hình của Supabase staging và đăng nhập bằng email thử. Nếu Cloudflare từ chối migration/binding hoặc thiếu mục nào, dừng rollout để sửa. [Migration SQLite](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) · [Binding Workers AI](https://developers.cloudflare.com/workers-ai/get-started/workers-wrangler/)
+4. Khi đã ghi kết quả, đối chiếu tên `dicta-rollout-xxxxxxxx` rồi xóa Worker thử qua **Workers & Pages → Worker thử → Settings → Manage Service → Delete** bằng quyền phù hợp. Thu hồi token staging và xác nhận Worker `youtube-dictation` vẫn phục vụ. Tạo lại Worker thử khi cần đánh giá AI sau này. [Dọn staging](#chi-phí-0-đồng-và-dọn-staging)
 
 ### Bật AI riêng cho lượt đánh giá staging
 
@@ -519,7 +582,8 @@ select (select count(*) from auth.users) as users,
 | 6. Chạy local | Tại TEMP, chạy `npx --package wrangler@4.171.0 wrangler dev --local --ip 127.0.0.1 --port 8787`. Mở `http://127.0.0.1:8787`. | Trang Dicta mở được. Chạy thử một bài mẫu rồi đăng nhập A và B bằng hai hồ sơ trình duyệt. | Nếu cổng bận, dừng tiến trình thử cũ hoặc dùng cổng khác và cập nhật URL Auth nếu thử OAuth. Nếu đăng nhập lỗi, kiểm tra Email provider, xác nhận email và URL staging. |
 | 7. Thử dữ liệu | Làm [checklist hai tài khoản, hai thiết bị và năm cách ôn](#checklist-supabase-thật). Xuất JSON rồi thử nhập vào tài khoản trống. | Quyền dữ liệu tách đúng, lịch thay đổi đúng phương pháp, nghe và ôn vẫn dùng được khi AI tắt. | Nếu timeout hoặc dữ liệu khác kỳ vọng, giữ bản nháp và thu log đã che ở phần dưới. |
 | 8. Diễn tập phục hồi | [Mở hai file dump và kiểm tra số dòng](#sao-lưu-database-auth-và-audio) trên dữ liệu giả. Tùy chọn nạp lại dump bằng `psql` trong Docker hoặc trên Supabase đích sạch. | Khối `COPY` đầy đủ và số dòng khớp nguồn. Với full restore, UUID khớp, mở đúng vị trí nghe và phát được audio. | Số dòng lệch cần kiểm tra nguồn và tạo lại dump. Supabase đích sạch là project thứ ba nếu giữ cả hai project đang chạy. |
-| 9. HTTPS và đánh giá AI khi duyệt | Dùng [Worker HTTPS riêng](#deploy-thử-qua-https-với-quyền-giới-hạn-ở-worker-staging). Chỉ bật AI ở [lượt đánh giá](#bật-ai-riêng-cho-lượt-đánh-giá-staging), xem dự toán rồi chạy với `--confirm`. | URL staging đúng Worker. Năm mẫu chèn chỉ dẫn chạy đầu tiên với tệp tiến độ mới. Tắt AI lại sau lượt. | `401` thường do token thử hết hạn. `429` thì dừng và tiếp tục theo cùng tệp sau khi hạn mức được đặt lại. |
+| 9. HTTPS bắt buộc, AI tắt | Deploy [Worker HTTPS riêng](#deploy-thử-qua-https-với-quyền-giới-hạn-ở-worker-staging) trên Workers Free, kiểm tra và xóa Worker thử. | Deploy thành công với SQLite Durable Object, AI và hai binding rate limit. URL và đăng nhập trỏ đúng staging. | Kiểm tra gói, quyền token, phiên bản Wrangler và lỗi đầu tiên trong log deploy. |
+| 10. Đánh giá AI khi duyệt | Tạo lại Worker thử nếu đã dọn. Bật AI cho [lượt đánh giá](#bật-ai-riêng-cho-lượt-đánh-giá-staging), xem dự toán rồi chạy với `--confirm`. | Năm mẫu chèn chỉ dẫn chạy đầu tiên với tệp tiến độ mới. Tắt AI lại sau lượt. | `401` thường do token thử hết hạn. `429` thì dừng và tiếp tục theo cùng tệp sau khi hạn mức được đặt lại. |
 
 ### Gửi log staging đã che thông tin
 
